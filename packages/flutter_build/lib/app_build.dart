@@ -19,6 +19,11 @@ export 'src/build_secrets.dart'
         buildSecretMinLength,
         buildSecretsArchiveExtensions;
 export 'src/controller.dart' show BuildShellController;
+export 'src/web_build_engine.dart'
+    show
+        flutterWebEngineFolder,
+        flutterWebBuildUsesLocalEngine,
+        flutterWebDeployLocalEngine;
 export 'src/web_build_size.dart'
     show
         FlutterWebBuildFile,

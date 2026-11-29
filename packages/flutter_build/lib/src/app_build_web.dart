@@ -9,6 +9,7 @@ import 'package:tekartik_common_build/serve_dir.dart';
 import 'package:tekartik_deploy/fs_deploy.dart';
 import 'package:tekartik_flutter_build/src/build_secrets.dart';
 import 'package:tekartik_flutter_build/src/controller.dart';
+import 'package:tekartik_flutter_build/src/web_build_engine.dart';
 import 'package:tekartik_flutter_build/src/web_build_size.dart';
 import 'package:tekartik_web_publish/web_publish.dart';
 
@@ -375,7 +376,9 @@ class FlutterWebAppBuilder implements CommonAppBuilder {
   }
 
   /// Copy to deploy using deploy.yaml when present, the whole build folder
-  /// is copied otherwise.
+  /// is copied otherwise. The engine (`canvaskit/`) is copied too when the build
+  /// serves it and `deploy.yaml` left it out (see
+  /// [flutterWebDeployLocalEngine]).
   Future<void> _webAppBuildToDeploy() async {
     _showInfoOnce();
     var buildFolder = join(path, 'build', 'web');
@@ -399,6 +402,15 @@ class FlutterWebAppBuilder implements CommonAppBuilder {
       src: buildDir,
       dst: Directory(deployDir),
     );
+    if (await flutterWebDeployLocalEngine(
+      buildFolder: buildFolder,
+      deployDir: deployDir,
+    )) {
+      stdout.writeln(
+        '$flutterWebEngineFolder/ deployed too: the build serves its engine '
+        '(--no-web-resources-cdn), deploy.yaml did not list it',
+      );
+    }
   }
 
   /// Reads the size of the last build (see [FlutterWebBuildSize.read]),

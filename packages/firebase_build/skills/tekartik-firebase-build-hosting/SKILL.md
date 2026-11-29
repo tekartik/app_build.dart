@@ -81,7 +81,10 @@ installed and logged in. Dart VM only.
   variants (one per flavor).
 * `build/web/deploy.yaml` (from the app `web/deploy.yaml`), when present,
   selects the files copied to `public/` (`files:`/`exclude:` rules of
-  `tekartik_deploy`); otherwise the whole `build/web` is copied.
+  `tekartik_deploy`); otherwise the whole `build/web` is copied. A build
+  serving its own engine (`--no-web-resources-cdn`, the default) gets its
+  `canvaskit/` copied too when `deploy.yaml` left it out
+  (`flutterWebDeployLocalEngine` of `tekartik_flutter_build`).
 
 ### The builder
 

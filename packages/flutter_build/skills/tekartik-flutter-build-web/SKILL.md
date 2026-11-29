@@ -111,6 +111,13 @@ firebase hosting variant lives in `tekartik_firebase_build`.
   `files:`/`exclude:` rules (`fsDeploy` of `tekartik_deploy`) select what is
   copied, else the whole `build/web`; symlinks are never created. Put
   `deploy.yaml` in the app `web/` folder, flutter copies it to `build/web`.
+  A build that serves its own engine (`"useLocalCanvasKit":true` in its
+  `flutter_bootstrap.js`: `--no-web-resources-cdn`, the default) also gets
+  its `canvaskit/` copied when the `deploy.yaml` left it out (a list
+  written when the engine came from the CDN deployed an app stuck on its
+  splash screen): `flutterWebDeployLocalEngine({buildFolder, deployDir})`,
+  `flutterWebBuildUsesLocalEngine(buildFolder)`; a `deploy.yaml` listing
+  part of `canvaskit/` is kept as listed.
   `hasDeployYamlFile()` tells whether the built tree carries one. The copy
   throws `StateError('Missing build folder ...')` before any build.
 * `serve()`: activates `dhttpd` if needed then serves `deployDir` on

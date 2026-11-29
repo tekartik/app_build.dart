@@ -5,6 +5,8 @@ import 'package:path/path.dart';
 import 'package:process_run/shell.dart';
 import 'package:tekartik_common_utils/common_utils_import.dart';
 import 'package:tekartik_deploy/fs_deploy.dart';
+import 'package:tekartik_flutter_build/app_build.dart'
+    show flutterWebDeployLocalEngine;
 import 'package:tekartik_web_publish/web_publish.dart';
 
 /// Default `public` folder of a hosting target, relative to the hosting
@@ -165,7 +167,9 @@ Future _firebaseWebAppPrepareHosting(
 /// [firebaseDefaultHostingDir] resolved against [path], and [publicDir] to
 /// [firebaseDefaultPublicDir]), following the
 /// copy rules declared in that build folder's `deploy.yaml` when present,
-/// copying the whole build folder otherwise.
+/// copying the whole build folder otherwise. The Flutter engine
+/// (`canvaskit/`) is copied too when the build serves it and `deploy.yaml`
+/// left it out (`flutterWebDeployLocalEngine`).
 ///
 /// [folder] is the build output subfolder under `build/`, defaulting to
 /// `'web'`.
@@ -199,6 +203,10 @@ Future<void> firebaseWebAppBuildToDeploy(
     yaml: hasDeployFile ? deployFile : null,
     src: buildDir,
     dst: Directory(deployDir),
+  );
+  await flutterWebDeployLocalEngine(
+    buildFolder: buildFolder,
+    deployDir: deployDir,
   );
 }
 
