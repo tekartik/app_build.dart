@@ -7,7 +7,13 @@ description: >-
   gcrRegionBelgium, name, image, serviceName, memory), GcrProject and
   GcrProjectExt (buildAndDeploy, build, buildAndRun, kill, dockerTagImage,
   dockerPush, deploy, configureDockerAuth, createArtifactRepository,
-  listArtifactRepositories), GcrArtifactRepository and dockerKillAll.
+  listArtifactRepositories), GcrArtifactRepository and dockerKillAll. Also
+  without a local docker: a Dart server compiled on the host
+  (gcrPrepareDartExeDockerContext), built on Cloud Build (cloudBuild,
+  imageDigest) and deployed from a service yaml with Cloud Storage volumes,
+  limits, scaling and environment (GcrServiceSpec, GcrStorageVolume,
+  replaceService, cloudBuildAndReplaceService, serviceUrl, addInvoker,
+  gcloudIdentityToken), its files in a bucket (GcrStorageBucket).
 ---
 
 # tekartik_gcr_build: docker compose to Cloud Run
@@ -85,6 +91,54 @@ extension of shell wrappers. Dart VM only.
   `options.image`; a Dart server `Dockerfile` usually runs `dart compile exe
   bin/server.dart` on a `dart:stable` stage copied into a small runtime
   image.
+
+## Without a local docker
+
+* `gcrPrepareDartExeDockerContext(contextPath:, packagePath:, entryPoint:,
+  executable:, dockerfile:, files:)` empties `contextPath`, runs `dart
+  compile exe <entryPoint> --target-os=linux --target-arch=x64` into
+  `<context>/<executable>` (`bin/server`), copies the `dockerfile` at the
+  context root and each `files` entry (context path: source path); relative
+  paths resolve from `packagePath`; returns the absolute context. The
+  Dockerfile only copies files (e.g. on `gcr.io/distroless/cc-debian12`,
+  which has the glibc and libstdc++ of most native libraries). No Dart SDK
+  nor workspace in the docker build, so path and workspace dependencies just
+  work.
+* `cloudBuild(contextPath:, tag: 'latest')`: `gcloud builds submit
+  <context> --tag <options.imagePath>:<tag> --project`; needs the repository
+  (`createArtifactRepository()`) and the Cloud Build api.
+  `options.imagePath` is `<region>-docker.pkg.dev/<projectId>/<name>/<image>`.
+* `imageDigest(tag:)`: the `sha256:` digest of the pushed tag.
+* `GcrServiceSpec(image:, port: 8080, cpu:, memory:, minInstances:,
+  maxInstances:, concurrency:, timeoutSeconds:, startupCpuBoost:,
+  executionEnvironment:, environment:, volumes:)`: a null field is left out
+  (the Cloud Run default); `toServiceJson(serviceName:, image:)` is the
+  knative Service map (json is yaml), pure Dart, unit testable. `gen2` is set
+  when there are volumes.
+* `GcrStorageVolume(name:, bucket:, mountPath:, onlyDir:, readOnly: true,
+  mountOptions:)`: a Cloud Storage FUSE volume (`only-dir=<onlyDir>` first,
+  options comma separated as the yaml wants).
+* `replaceService(spec, yamlPath:)` writes the yaml (`build/gcr/<serviceName>.yaml`
+  in `path` by default, `serviceYamlPath`) and runs `gcloud run services
+  replace`; the image is `spec.image`, or the last pushed `:latest` by digest
+  so every build makes a revision. The service stays private (no
+  `allUsers`). Returns the image deployed.
+* `cloudBuildAndReplaceService(spec, contextPath:)`: repository, Cloud
+  Build, then `replaceService` of the built digest (`spec.image` unused).
+* `serviceUrl()`: `gcloud run services describe --format value(status.url)`.
+  `addInvoker(member)`: `roles/run.invoker` for `member` (e.g.
+  `serviceAccount:<n>-compute@developer.gserviceaccount.com`, the default
+  identity of the cloud functions of a project calling the service).
+  `gcloudIdentityToken()`: `gcloud auth print-identity-token`, never
+  printed; send it as `Authorization: Bearer <token>`.
+* `GcrStorageBucket(projectId:, name:, location:, verbose:)`: `url`,
+  `objectUrl(name)`, `exists()`, `createIfMissing()` (uniform access),
+  `allowRead(member)` (`roles/storage.objectViewer`),
+  `allowDefaultComputeServiceAccountToRead()` (the identity of a service
+  deployed without one; returns its email), `upload(localPath,
+  objectName)`.
+* An old gcloud (483 has no `--add-volume`) still deploys volumes this way;
+  the shell test stubs `gcloud` in-process and checks every command line.
 
 ## Examples
 

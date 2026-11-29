@@ -67,6 +67,80 @@ steps one by one.
 Every project command runs in `path`. A failing command throws a
 `ShellException` (process_run).
 
+## Without a local docker: Cloud Build, a service yaml, mounted buckets
+
+For a Dart server compiled on the machine (no Dart SDK nor workspace in the
+image), built on Cloud Build, and deployed from a service yaml (volumes,
+limits, scaling and environment in one file, with any gcloud version):
+
+```dart
+// tool/deploy.dart, run from the server package: dart run tool/deploy.dart
+import 'package:tekartik_gcr_build/gcr.dart';
+
+final options = GcrProjectOptions(
+  projectId: 'my-gcp-project',
+  region: gcrRegionBelgium,
+  name: 'my-server-repo',
+  image: 'my-server',
+  serviceName: 'my-server',
+);
+
+Future<void> main() async {
+  // Files the server reads, mounted at /models (one folder of the bucket).
+  var bucket = GcrStorageBucket(
+    projectId: options.projectId,
+    name: 'my-models-bucket',
+    location: options.region,
+  );
+  await bucket.createIfMissing();
+  await bucket.allowDefaultComputeServiceAccountToRead();
+  await bucket.upload('.local/model.onnx', 'models/model.onnx');
+
+  // bin/server compiled for linux x64, a native library, the Dockerfile
+  // (which copies them on a small runtime image).
+  var context = await gcrPrepareDartExeDockerContext(
+    contextPath: 'build/docker',
+    files: {'lib/libfoo.so': '.local/linux-x64/libfoo.so'},
+  );
+  var project = GcrProject(options: options);
+  await project.cloudBuildAndReplaceService(
+    const GcrServiceSpec(
+      cpu: '1',
+      memory: '1Gi',
+      maxInstances: 2,
+      concurrency: 1,
+      environment: {'MODEL_DIR': '/models'},
+      volumes: [
+        GcrStorageVolume(
+          name: 'models',
+          bucket: 'my-models-bucket',
+          mountPath: '/models',
+          onlyDir: 'models',
+        ),
+      ],
+    ),
+    contextPath: context,
+  );
+  print(await project.serviceUrl());
+}
+```
+
+| Call | Runs |
+| --- | --- |
+| `gcrPrepareDartExeDockerContext(contextPath:, ...)` | `dart compile exe --target-os=linux --target-arch=x64` into the context, with the Dockerfile and `files` |
+| `cloudBuild(contextPath:, tag:)` | `gcloud builds submit <context> --tag <imagePath>:<tag>` |
+| `imageDigest(tag:)` | the `sha256:` digest of the pushed image |
+| `replaceService(spec)` | writes `build/gcr/<serviceName>.yaml`, `gcloud run services replace` (the last pushed image by digest when `spec.image` is null) |
+| `cloudBuildAndReplaceService(spec, contextPath:)` | `createArtifactRepository()`, `cloudBuild()`, `replaceService()` of the built image |
+| `serviceUrl()` | the `https://...run.app` url of the service |
+| `addInvoker(member)` | lets `member` call the private service (`roles/run.invoker`) |
+| `gcloudIdentityToken()` | a token of the gcloud account, to call a private service (`Authorization: Bearer`) |
+| `GcrStorageBucket` | `createIfMissing()`, `allowRead(member)`, `allowDefaultComputeServiceAccountToRead()`, `upload(localPath, objectName)` |
+
+`replaceService` leaves the service private (no `allUsers` invoker), unlike
+`deploy()`. A `GcrStorageVolume` needs the gen2 execution environment, set
+when the spec has volumes.
+
 ## Pitfalls
 
 * `deploy()` passes `--allow-unauthenticated`: the service is public.

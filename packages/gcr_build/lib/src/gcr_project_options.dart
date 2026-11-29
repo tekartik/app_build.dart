@@ -45,4 +45,8 @@ class GcrProjectOptions {
     required this.serviceName,
     this.memory,
   });
+
+  /// The Artifact Registry path of [image], without tag:
+  /// `<region>-docker.pkg.dev/<projectId>/<name>/<image>`.
+  String get imagePath => '$region-docker.pkg.dev/$projectId/$name/$image';
 }

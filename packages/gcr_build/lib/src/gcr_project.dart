@@ -175,8 +175,7 @@ ${options.region}-docker.pkg.dev/${options.projectId}/${options.name}/${options.
     }
   }
 
-  String get _dockerImage =>
-      '${options.region}-docker.pkg.dev/${options.projectId}/${options.name}/${options.image}';
+  String get _dockerImage => options.imagePath;
 
   /// Pushes the tagged image (see [dockerTagImage]) to Artifact Registry
   /// via `docker push`.
@@ -200,4 +199,141 @@ ${options.region}-docker.pkg.dev/${options.projectId}/${options.name}/${options.
         --allow-unauthenticated
         ''');
   }
+
+  /// Builds the image of the docker context [contextPath] ([path] by
+  /// default) on Cloud Build and pushes it as
+  /// `<GcrProjectOptions.imagePath>:<tag>`, via `gcloud builds submit`: no
+  /// local docker needed. The Artifact Registry repository must exist
+  /// ([createArtifactRepository]).
+  Future<void> cloudBuild({String? contextPath, String tag = 'latest'}) async {
+    await _shell.run(
+      'gcloud builds submit ${shellArgument(absolute(path, contextPath ?? '.'))} '
+      '--tag ${shellArgument('${options.imagePath}:$tag')} '
+      '--project ${options.projectId}',
+    );
+  }
+
+  /// The digest (`sha256:...`) of the pushed image tagged [tag], via `gcloud
+  /// artifacts docker images describe`.
+  ///
+  /// Throws a [StateError] when gcloud answers no digest.
+  Future<String> imageDigest({String tag = 'latest'}) async {
+    final digest = (await _shell.run(
+      'gcloud artifacts docker images describe '
+      '${shellArgument('${options.imagePath}:$tag')} '
+      '--project ${options.projectId} --format value(image_summary.digest)',
+    )).outText.trim();
+    if (digest.isEmpty) {
+      throw StateError('no digest for ${options.imagePath}:$tag');
+    }
+    return digest;
+  }
+
+  /// The default service yaml path of [replaceService]:
+  /// `build/gcr/<serviceName>.yaml` in [path].
+  String get serviceYamlPath =>
+      join(absolute(path), 'build', 'gcr', '${options.serviceName}.yaml');
+
+  /// Deploys [GcrProjectOptions.serviceName] as [spec] describes, via a
+  /// service yaml written to [yamlPath] ([serviceYamlPath] by default) and
+  /// `gcloud run services replace`: volumes, limits, scaling and
+  /// environment in one file, with any gcloud version.
+  ///
+  /// The image is [GcrServiceSpec.image], or the last pushed
+  /// `<imagePath>:latest` by digest ([imageDigest]) when null, so that each
+  /// build makes a new revision. Unlike [deploy], the service is left
+  /// private: no `allUsers` invoker is added (call it with `gcloud auth
+  /// print-identity-token`, see [gcloudIdentityToken]).
+  ///
+  /// Returns the image deployed.
+  Future<String> replaceService(GcrServiceSpec spec, {String? yamlPath}) async {
+    final image = spec.image ?? '${options.imagePath}@${await imageDigest()}';
+    yamlPath ??= serviceYamlPath;
+    final file = File(yamlPath);
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(
+      const JsonEncoder.withIndent('  ').convert(
+        spec.toServiceJson(serviceName: options.serviceName, image: image),
+      ),
+    );
+    await _shell.run(
+      'gcloud run services replace ${shellArgument(file.absolute.path)} '
+      '--project ${options.projectId} --region ${options.region}',
+    );
+    return image;
+  }
+
+  /// Creates the Artifact Registry repository when missing
+  /// ([createArtifactRepository]), builds and pushes the image of
+  /// [contextPath] on Cloud Build ([cloudBuild]), then deploys it by digest
+  /// as [spec] describes ([replaceService]; [GcrServiceSpec.image] is not
+  /// used).
+  ///
+  /// Returns the image deployed.
+  Future<String> cloudBuildAndReplaceService(
+    GcrServiceSpec spec, {
+    String? contextPath,
+  }) async {
+    await createArtifactRepository();
+    await cloudBuild(contextPath: contextPath);
+    final image = '${options.imagePath}@${await imageDigest()}';
+    return await replaceService(
+      GcrServiceSpec(
+        image: image,
+        port: spec.port,
+        cpu: spec.cpu,
+        memory: spec.memory,
+        minInstances: spec.minInstances,
+        maxInstances: spec.maxInstances,
+        concurrency: spec.concurrency,
+        timeoutSeconds: spec.timeoutSeconds,
+        startupCpuBoost: spec.startupCpuBoost,
+        executionEnvironment: spec.executionEnvironment,
+        environment: spec.environment,
+        volumes: spec.volumes,
+      ),
+    );
+  }
+
+  /// Lets [member] (e.g. `serviceAccount:<email>`, the identity of a cloud
+  /// function of another project) call the private service
+  /// (`roles/run.invoker`), via `gcloud run services add-iam-policy-binding`.
+  Future<void> addInvoker(String member) async {
+    await _shell.run(
+      'gcloud run services add-iam-policy-binding ${options.serviceName} '
+      '--member ${shellArgument(member)} --role roles/run.invoker '
+      '--project ${options.projectId} --region ${options.region}',
+    );
+  }
+
+  /// The url of the deployed service
+  /// (`https://<serviceName>-<hash>.<region>.run.app`), via `gcloud run
+  /// services describe`.
+  ///
+  /// Throws a [StateError] when gcloud answers no url.
+  Future<Uri> serviceUrl() async {
+    final url = (await _shell.run(
+      'gcloud run services describe ${options.serviceName} '
+      '--project ${options.projectId} --region ${options.region} '
+      '--format value(status.url)',
+    )).outText.trim();
+    if (url.isEmpty) {
+      throw StateError('no url for ${options.serviceName}');
+    }
+    return Uri.parse(url);
+  }
+}
+
+/// An identity token of the gcloud account (`gcloud auth
+/// print-identity-token`), to call a private Cloud Run service with an
+/// `Authorization: Bearer <token>` header. The token is never printed.
+Future<String> gcloudIdentityToken() async {
+  final token = (await Shell(
+    verbose: false,
+    commandVerbose: false,
+  ).run('gcloud auth print-identity-token')).outText.trim();
+  if (token.isEmpty) {
+    throw StateError('gcloud returned no identity token');
+  }
+  return token;
 }
