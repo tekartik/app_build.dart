@@ -1,0 +1,37 @@
+name: tekartik_flutter_todo_scenario
+description: >-
+  The scenario tool of the todo scenario app: its flutter_driver, the
+  scenarios (crud, hot reload, hot restart, restart, two tabs) run on the
+  variants of an app, and the test suite of a store.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  # Host side only (pure Dart), the app enables the extension.
+  flutter_driver:
+    sdk: flutter
+  path: ">=1.9.1"
+  # The tests of a store (todo_store_test.dart).
+  test: ">=1.31.0"
+  # The scenario tooling: flutter run --machine, flutter_driver through the
+  # VM service or the DevTools protocol (web tabs), the command line.
+  tekartik_flutter_driver_build:
+    git:
+      url: https://github.com/tekartik/app_build.dart
+      path: packages/flutter_driver_build
+  # Only its pure Dart library todo_store.dart is imported.
+  tekartik_flutter_todo_scenario_app:
+    git:
+      url: https://github.com/tekartik/app_build.dart
+      path: packages/flutter_todo_scenario_app
+
+dev_dependencies:
+  lints: ">=6.1.0"
+  tekartik_lints:
+    git:
+      url: https://github.com/tekartik/common.dart
+      path: packages/lints
+resolution: workspace

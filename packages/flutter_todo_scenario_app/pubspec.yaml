@@ -1,0 +1,38 @@
+name: tekartik_flutter_todo_scenario_app
+description: >-
+  A small todo app (lists and their tasks) written once on an abstract store,
+  to run the same app and the same scenarios on every implementation of a
+  storage library: the store interface, the UI, its widget ids and the
+  flutter_driver hooks.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Driver extension, only enabled with --dart-define=TODO_DRIVER=true (the
+  # scenario tool of tekartik_flutter_todo_scenario).
+  flutter_driver:
+    sdk: flutter
+  material_ui: ">=1.5.0"
+  cupertino_icons: ">=1.0.9"
+  # BroadcastChannel: changes shared between the tabs of the web app.
+  web: ">=1.1.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  tekartik_lints_flutter:
+    git:
+      url: https://github.com/tekartik/common_flutter.dart
+      path: packages/lints_flutter
+    version: '>=0.1.0'
+
+flutter:
+  uses-material-design: true
+
+resolution: workspace

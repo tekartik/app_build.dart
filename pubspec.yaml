@@ -11,6 +11,8 @@ workspace:
   - packages/firebase_build_menu_flutter
   - packages/flutter_build
   - packages/flutter_driver_build
+  - packages/flutter_todo_scenario
+  - packages/flutter_todo_scenario_app
   - packages/gcr_build
   - packages/jaspr_build
   - packages/repo_support
