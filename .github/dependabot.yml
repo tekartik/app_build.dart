@@ -30,6 +30,10 @@ updates:
     schedule:
       interval: "monthly"
   - package-ecosystem: "pub"
+    directory: "packages/flutter_driver_build"
+    schedule:
+      interval: "monthly"
+  - package-ecosystem: "pub"
     directory: "packages/gcr_build"
     schedule:
       interval: "monthly"

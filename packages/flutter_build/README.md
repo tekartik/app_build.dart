@@ -61,6 +61,7 @@ otherwise (`FlutterWebAppBuildOptions.target` to choose).
 | `flutterAppLauncherMain`, `FlutterAppHostLauncher` (`app_launcher.dart`) | the desktop app as a global command, below |
 | `flutterLinuxPackage` (`linux_package.dart`), `flutterWindowsPackage` (`windows_package.dart`) | the desktop release packaged for download, below |
 | `withFlutterTargetDevice`, `runFlutterDeviceTest` (`device_test.dart`) | the tests of an app on a device found or launched, below |
+| `FlutterRunMachine`, `flutterRunDevices` (`flutter_run_machine.dart`) | an app run in debug and controlled by a tool: hot reload, hot restart, stop, below |
 
 A web build failing when it holds a server secret
 (`FlutterWebAppBuildOptions.secrets`, checked after each `buildOnly`):
@@ -272,6 +273,38 @@ lists them (`listFlutterTargetDeviceCandidates`) and runs again with
 counter sample test `flutter create` adds to a project without tests. The
 `flutter test -r json` output is parsed as it comes (`TestJsonSummary`:
 passed, skipped, failed, the failures, `done` false on a build error).
+
+## A debug run controlled by a tool
+
+`package:tekartik_flutter_build/flutter_run_machine.dart` launches
+`flutter run --machine` and talks to its daemon protocol (JSON lines on
+stdin and stdout):
+
+```dart
+import 'package:tekartik_flutter_build/flutter_run_machine.dart';
+
+var run = await FlutterRunMachine.start(
+  appDir: 'my_app',
+  deviceId: flutterHostDeviceId, // or one of flutterRunDevices()
+  arguments: ['--dart-define=MY_APP_DRIVER=true'],
+);
+print(run.vmServiceUri); // ws://127.0.0.1:.../ws
+await run.hotReload(); // the Dart state is kept
+await run.hotRestart(); // main() runs again
+await run.stop();
+```
+
+- `start` completes once the app is started, its first build included, and
+  its VM service known (on the web the `app.debugPort` event comes after
+  `app.started`). `verbose: true` prints the output of `flutter run` and of
+  the app.
+- `flutterRunDevices()` lists the connected devices with their platform
+  (android, ios, macos, linux, windows, web).
+- On the web pass a fixed `--web-port`: the storage of the browser is per
+  origin, port included.
+- Driving the app once launched (flutter_driver, several web tabs, a
+  scenario tool) is in `tekartik_flutter_driver_build`, which needs the
+  Flutter SDK to resolve.
 
 ## Pitfalls
 

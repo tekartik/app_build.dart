@@ -14,10 +14,10 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:dev_build/shell.dart';
-import 'package:path/path.dart';
 import 'package:tekartik_app_io_launcher/launcher.dart'
     show findChromeExecutable;
 
+import 'chrome_launcher.dart';
 import 'static_site_server.dart';
 
 /// A browser window to capture a page in.
@@ -177,103 +177,40 @@ class CdpSession {
 
 /// Headless Chrome with its DevTools port open, in a temporary profile,
 /// run by a process_run [Shell] until [close].
+///
+/// `DevToolsChrome` does the same and can also show a window (on a virtual
+/// display or on the desktop).
 class HeadlessChrome {
-  final Shell _shell;
-  final Process _process;
-  final Future<void> _done;
-  final Directory _profile;
+  final ChromeProcess _chrome;
 
   /// The DevTools port.
-  final int port;
+  int get port => _chrome.port;
 
-  HeadlessChrome._(
-    this._shell,
-    this._process,
-    this._done,
-    this._profile,
-    this.port,
-  );
+  HeadlessChrome._(this._chrome);
 
   /// Starts Chrome ([executable], [findChromeExecutable] by default), with
   /// [arguments] added to the defaults.
   static Future<HeadlessChrome> start({
     String? executable,
     List<String> arguments = const [],
-  }) async {
-    executable ??= findChromeExecutable();
-    var profile = await Directory.systemTemp.createTemp('cdp_screenshot_');
-    // Quiet (no command line, no output) and nothing kept of Chrome's logs.
-    var shell = Shell(
-      options: ShellOptions(
-        verbose: false,
-        noStdoutResult: true,
-        noStderrResult: true,
-      ),
-    );
-    var exited = false;
-    Process? process;
-    var done = shell
-        .runExecutableArguments(executable, [
-          '--headless=new',
-          // Chrome picks the port and writes it in DevToolsActivePort.
-          '--remote-debugging-port=0',
-          '--user-data-dir=${profile.path}',
-          '--no-first-run',
-          '--no-default-browser-check',
-          '--hide-scrollbars',
-          ...arguments,
-          'about:blank',
-        ], onProcess: (started) => process = started)
-        .then<void>((_) {}, onError: (Object _) {})
-        .whenComplete(() => exited = true);
-    var portFile = File(join(profile.path, 'DevToolsActivePort'));
-    for (var i = 0; i < 200 && !exited; i++) {
-      if (portFile.existsSync()) {
-        var port = int.tryParse(
-          (await portFile.readAsLines()).firstOrNull ?? '',
-        );
-        if (port != null && process != null) {
-          return HeadlessChrome._(shell, process!, done, profile, port);
-        }
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
-    shell.kill();
-    await done;
-    await profile.delete(recursive: true);
-    throw StateError('$executable did not open its DevTools port');
-  }
+  }) async => HeadlessChrome._(
+    await ChromeProcess.start(
+      executable: executable ?? findChromeExecutable(),
+      arguments: ['--headless=new', '--hide-scrollbars', ...arguments],
+      profilePrefix: 'cdp_screenshot_',
+    ),
+  );
 
   /// The page Chrome opened, ready for [PageScreenshotter].
   Future<CdpSession> openPage() async {
-    var client = HttpClient();
-    try {
-      var request = await client.getUrl(
-        Uri.parse('http://127.0.0.1:$port/json/list'),
-      );
-      var response = await request.close();
-      var targets =
-          (jsonDecode(await response.transform(utf8.decoder).join()) as List)
-              .cast<Map<String, Object?>>();
-      var page = targets.firstWhere((target) => target['type'] == 'page');
-      return await CdpSession.connect(page['webSocketDebuggerUrl'] as String);
-    } finally {
-      client.close();
-    }
+    var page = (await _chrome.targets()).firstWhere(
+      (target) => target['type'] == 'page',
+    );
+    return CdpSession.connect(page['webSocketDebuggerUrl'] as String);
   }
 
   /// Stops Chrome and deletes its profile.
-  Future<void> close() async {
-    _shell.kill();
-    await _done;
-    // The run ends at the kill, the profile is free once Chrome has exited.
-    await _process.exitCode;
-    try {
-      await _profile.delete(recursive: true);
-    } catch (_) {
-      // Chrome may still hold a file for a moment: a temp folder left.
-    }
-  }
+  Future<void> close() => _chrome.close();
 }
 
 /// Captures pages in one Chrome tab.

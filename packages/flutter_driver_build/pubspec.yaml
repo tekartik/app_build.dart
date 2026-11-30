@@ -1,0 +1,39 @@
+name: tekartik_flutter_driver_build
+description: >-
+  Drives a flutter app from a Dart tool with flutter_driver: an app launched
+  by `flutter run --machine` (VM service) or a web build open in the windows
+  of one Chrome (DevTools protocol), and the scenario tool built on them.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  # Host side only (pure Dart): the app enables the driver extension. It
+  # needs the Flutter SDK to resolve, why this is not in tekartik_flutter_build.
+  flutter_driver:
+    sdk: flutter
+  vm_service: ">=15.0.0"
+  args: ">=2.7.0"
+  path: ">=1.9.1"
+  process_run: ">=1.4.2"
+  # Chrome through the DevTools protocol, the static site server
+  tekartik_common_build:
+    git:
+      url: https://github.com/tekartik/app_build.dart
+      path: packages/common_build
+  # flutter run --machine, the devices, the platform folders
+  tekartik_flutter_build:
+    git:
+      url: https://github.com/tekartik/app_build.dart
+      path: packages/flutter_build
+
+dev_dependencies:
+  lints: ">=6.1.0"
+  tekartik_lints:
+    git:
+      url: https://github.com/tekartik/common.dart
+      path: packages/lints
+  test: ">=1.31.0"
+resolution: workspace
