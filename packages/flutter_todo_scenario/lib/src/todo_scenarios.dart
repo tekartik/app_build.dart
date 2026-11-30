@@ -48,6 +48,7 @@ class TodoVariant extends FlutterScenarioVariant {
     required this.dir,
     super.webPort,
     super.target,
+    super.onRequestPlatforms,
     this.createArguments = const [],
     this.oneTabAtATime = false,
     this.heldWrite = TodoHeldWrite.rolledBack,

@@ -59,7 +59,15 @@ leave and load the app again.
 
 ```dart
 class MyVariant extends FlutterScenarioVariant {
-  const MyVariant(super.name, super.platforms, {super.webPort, super.target});
+  // onRequestPlatforms: the platforms where `-v all` leaves the variant out,
+  // it runs there when named.
+  const MyVariant(
+    super.name,
+    super.platforms, {
+    super.webPort,
+    super.target,
+    super.onRequestPlatforms,
+  });
 
   @override
   String get dir => join('..', 'my_app');

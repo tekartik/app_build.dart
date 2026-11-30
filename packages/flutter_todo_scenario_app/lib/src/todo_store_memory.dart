@@ -22,6 +22,9 @@ class TodoStoreMemory implements TodoStore {
   Stream<void>? get externalChanges => null;
 
   @override
+  Future<void> reload() async {}
+
+  @override
   Future<bool> open() async {
     _open = true;
     if (_created) {

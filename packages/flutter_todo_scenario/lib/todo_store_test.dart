@@ -49,6 +49,8 @@ void todoStoreTests(TodoStore Function() createStore) {
         'Groceries (2 tasks, 1 done)',
         'Work (1 tasks, 0 done)',
       ]);
+      // Nothing changed elsewhere: a reload keeps what was written.
+      await store.reload();
       var list = (await store.getList(groceries))!;
       expect(list.id, groceries);
       expect('$list', 'Groceries (2 tasks, 1 done)');

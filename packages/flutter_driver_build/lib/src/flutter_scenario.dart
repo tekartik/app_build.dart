@@ -26,12 +26,18 @@ abstract class FlutterScenarioVariant {
   /// Entry point (`flutter run -t`), `lib/main.dart` when null.
   final String? target;
 
+  /// The [platforms] where it only runs when asked by its name: `all`
+  /// leaves it out there (a combination that works without being worth
+  /// every run).
+  final Set<String> onRequestPlatforms;
+
   /// Variant [name] for [platforms].
   const FlutterScenarioVariant(
     this.name,
     this.platforms, {
     this.webPort,
     this.target,
+    this.onRequestPlatforms = const {},
   });
 
   /// The app package folder.

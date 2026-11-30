@@ -43,7 +43,9 @@ class MyTodoStore implements TodoStore {
   (`TodoController`). On the web, the tabs of the app tell each other about
   their writes with a `BroadcastChannel`, unless the store has its own way
   (`externalChanges`, the streams of a library that also emit for the other
-  tabs).
+  tabs). When a tab is told of a change, `reload()` is called first: a store
+  keeping its data in memory loads the changes there (sembast_sqflite:
+  `db.checkForChanges()`).
 - `holdWrite(listId)` starts a write that never completes (a transaction
   whose callback never returns, a file never closed): the scenarios restart
   the app meanwhile, and check that the store opens and is writable. Whether

@@ -74,6 +74,12 @@ abstract class TodoStore {
   /// null when the store cannot tell: the tabs of the web app then tell each
   /// other themselves.
   Stream<void>? get externalChanges => null;
+
+  /// Called when someone else changed the data (another tab said so): a
+  /// store keeping a copy of its data in memory loads the changes, the app
+  /// reads again afterwards. Nothing to do for a store that reads its
+  /// storage each time.
+  Future<void> reload();
 }
 
 /// Adds [todoDemoData] to [store], just created.

@@ -57,9 +57,11 @@ class TodoController {
   }
 
   /// The data was changed by someone else (another tab of the web app): the
-  /// streams read it again.
-  void refresh() {
+  /// store loads the changes when it keeps a copy in memory, then the
+  /// streams read again.
+  Future<void> refresh() async {
     if (isOpen && !writeHeld) {
+      await store.reload();
       _changes.add(null);
     }
   }

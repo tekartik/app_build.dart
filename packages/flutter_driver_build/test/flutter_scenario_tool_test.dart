@@ -2,7 +2,12 @@ import 'package:tekartik_flutter_driver_build/flutter_driver_build.dart';
 import 'package:test/test.dart';
 
 class _Variant extends FlutterScenarioVariant {
-  const _Variant(super.name, super.platforms, {super.webPort});
+  const _Variant(
+    super.name,
+    super.platforms, {
+    super.webPort,
+    super.onRequestPlatforms,
+  });
 
   @override
   String get dir => 'apps/$name';
@@ -34,6 +39,12 @@ void main() {
       _Variant('native', {'android', 'linux'}),
       _Variant('web', {'web'}, webPort: 8761),
       _Variant('merged', {'android', 'linux', 'web'}, webPort: 8764),
+      _Variant(
+        'sometimes',
+        {'linux', 'web'},
+        webPort: 8765,
+        onRequestPlatforms: {'web'},
+      ),
     ],
     scenarios: [
       _Scenario('crud'),
@@ -53,7 +64,10 @@ void main() {
     expect(tool.selectVariants('all', 'linux').map((v) => v.name), [
       'native',
       'merged',
+      'sometimes',
     ]);
+    // On request on the web: not in all (above), run when named.
+    expect(tool.selectVariants('sometimes', 'web').single.webPort, 8765);
     expect(tool.selectVariants('web', 'web').single.webPort, 8761);
     expect(tool.variant('native').dir, 'apps/native');
     // Not for this platform, unknown.

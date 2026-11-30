@@ -67,7 +67,9 @@ class FlutterScenarioTool<
     ..addOption(
       'variant',
       abbr: 'v',
-      help: '${variants.join(', ')} or all',
+      help:
+          '${variants.join(', ')} or all (but the ones on request on the '
+          'platform, see --list)',
       defaultsTo: defaultVariant ?? variants.first.name,
     )
     ..addOption(
@@ -112,13 +114,17 @@ class FlutterScenarioTool<
     ),
   );
 
-  /// The variants asked by [name] for [platform]: every variant supporting
-  /// it for `all`, else the one named, which must support it.
+  /// The variants asked by [name] for [platform]: for `all`, every variant
+  /// supporting it but the ones running there on request only
+  /// ([FlutterScenarioVariant.onRequestPlatforms]), else the one named,
+  /// which must support it.
   List<V> selectVariants(String name, String platform) {
     if (name == 'all') {
       return [
         for (var variant in variants)
-          if (variant.platforms.contains(platform)) variant,
+          if (variant.platforms.contains(platform) &&
+              !variant.onRequestPlatforms.contains(platform))
+            variant,
       ];
     }
     var selected = variant(name);
@@ -130,6 +136,11 @@ class FlutterScenarioTool<
     }
     return [selected];
   }
+
+  String _platformText(V variant, String platform) =>
+      variant.onRequestPlatforms.contains(platform)
+      ? '$platform (on request)'
+      : platform;
 
   /// The scenarios asked by [names] (comma separated, or `all`), in the
   /// order asked.
@@ -173,7 +184,7 @@ class FlutterScenarioTool<
         stdout.writeln(
           '  ${variant.name.padRight(12)} '
           '${basename(variant.dir).padRight(18)} '
-          '${variant.platforms.join(', ')}',
+          '${variant.platforms.map((platform) => _platformText(variant, platform)).join(', ')}',
         );
       }
       stdout.writeln('Scenarios:');

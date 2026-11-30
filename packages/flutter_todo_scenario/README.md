@@ -54,7 +54,9 @@ nothing is pending) or `any` (not checked, the scenario prints which).
 `noResetAfterHotRestartOn` names the platforms where a known limit keeps
 the store from being deleted after a hot restart (the connection of the
 previous run is still open in the page): the scenario says so and restarts
-the app instead.
+the app instead. `onRequestPlatforms` names the platforms where the variant
+only runs when asked by its name (`-v all` leaves it out there): a
+combination that works without being worth every run.
 
 ## The tests of a store
 

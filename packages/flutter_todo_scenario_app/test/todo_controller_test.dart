@@ -75,7 +75,7 @@ void main() {
     expect(emitted, 2);
 
     // Another tab changed the data.
-    controller.refresh();
+    await controller.refresh();
     await pumpEventQueue();
     expect(told, 1);
     expect(emitted, 3);
@@ -106,7 +106,7 @@ void main() {
     var emitted = 0;
     var subscription = controller.onLists().listen((_) => emitted++);
     await pumpEventQueue();
-    controller.refresh();
+    await controller.refresh();
     await pumpEventQueue();
     expect(emitted, 1);
     await subscription.cancel();

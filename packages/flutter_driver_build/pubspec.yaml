@@ -3,7 +3,7 @@ description: >-
   Drives a flutter app from a Dart tool with flutter_driver: an app launched
   by `flutter run --machine` (VM service) or a web build open in the windows
   of one Chrome (DevTools protocol), and the scenario tool built on them.
-version: 0.1.0
+version: 0.1.1
 publish_to: none
 
 environment:
