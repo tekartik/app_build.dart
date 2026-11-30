@@ -60,7 +60,11 @@ class ChromeProcess {
         .then<void>((_) {}, onError: (Object _) {})
         .whenComplete(() => exited = true);
     var portFile = File(join(profile.path, 'DevToolsActivePort'));
-    for (var i = 0; i < 200 && !exited; i++) {
+    // A first start on a busy machine is slow: 10 seconds were not enough
+    // for two Chromes started together on a GitHub runner.
+    const portWait = Duration(seconds: 30);
+    var stopwatch = Stopwatch()..start();
+    while (stopwatch.elapsed < portWait && !exited) {
       if (portFile.existsSync()) {
         int? port;
         try {
@@ -76,10 +80,11 @@ class ChromeProcess {
       }
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
+    var reason = exited ? 'it exited' : 'waited ${portWait.inSeconds} s';
     shell.kill();
     await done;
     await profile.delete(recursive: true);
-    throw StateError('$executable did not open its DevTools port');
+    throw StateError('$executable did not open its DevTools port ($reason)');
   }
 
   Future<Object?> _getJson(String path) async {
