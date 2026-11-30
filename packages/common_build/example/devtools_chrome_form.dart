@@ -122,6 +122,11 @@ Future<String> runDevToolsChromeForm({
     try {
       var page = await chrome.openPage();
       try {
+        // A window is not always the active one (a virtual display has no
+        // window manager): the page gets the input as if it had the focus.
+        await page.call('Emulation.setFocusEmulationEnabled', {
+          'enabled': true,
+        });
         await page.call('Page.navigate', {'url': '${server.uri}'});
         await _waitFor(page, "!!document.getElementById('submit')");
         await Future<void>.delayed(stepDelay);
@@ -138,11 +143,8 @@ Future<String> runDevToolsChromeForm({
         await Future<void>.delayed(stepDelay);
 
         // Listening before the click.
-        var received = server.submitted.first.timeout(
-          const Duration(seconds: 10),
-        );
-        await _click(page, '#submit');
-        var value = await received;
+        var received = server.submitted.first;
+        var value = await _clickUntil(page, '#submit', received);
         await _waitFor(
           page,
           "document.getElementById('status').textContent === "
@@ -216,7 +218,7 @@ Future<void> main(List<String> arguments) async {
 /// Waits until [expression] is true in [page].
 Future<void> _waitFor(CdpSession page, String expression) async {
   var sw = Stopwatch()..start();
-  while (sw.elapsed < const Duration(seconds: 10)) {
+  while (sw.elapsed < const Duration(seconds: 30)) {
     try {
       if (await page.evaluate(expression) == true) {
         return;
@@ -238,6 +240,11 @@ Future<void> _click(CdpSession page, String selector) async {
   return [rect.x + rect.width / 2, rect.y + rect.height / 2];
 })()''')
           as List;
+  await page.call('Input.dispatchMouseEvent', {
+    'type': 'mouseMoved',
+    'x': center[0],
+    'y': center[1],
+  });
   for (var type in ['mousePressed', 'mouseReleased']) {
     await page.call('Input.dispatchMouseEvent', {
       'type': type,
@@ -248,3 +255,40 @@ Future<void> _click(CdpSession page, String selector) async {
     });
   }
 }
+
+/// Clicks the element matching [selector] until [done] completes. One click
+/// is enough on a desktop; on a GitHub runner, the click of the window on
+/// the virtual display once had no effect (cause not found): a click sent
+/// again is printed with the state of the page.
+Future<T> _clickUntil<T>(
+  CdpSession page,
+  String selector,
+  Future<T> done,
+) async {
+  for (var attempt = 1; attempt <= 8; attempt++) {
+    if (attempt > 1) {
+      print('click $selector again ($attempt): ${await _pageState(page)}');
+    }
+    await _click(page, selector);
+    try {
+      return await done.timeout(const Duration(seconds: 3));
+    } on TimeoutException {
+      // Clicking again.
+    }
+  }
+  throw TimeoutException(
+    'click on $selector without effect: ${await _pageState(page)}',
+  );
+}
+
+/// What tells why an input had no effect (json).
+Future<Object?> _pageState(CdpSession page) => page.evaluate('''
+JSON.stringify({
+  focus: document.hasFocus(),
+  visibility: document.visibilityState,
+  active: document.activeElement && document.activeElement.id,
+  text: document.getElementById('text').value,
+  status: document.getElementById('status').textContent,
+  paints: performance.getEntriesByType('paint').length,
+  size: [innerWidth, innerHeight],
+})''');
