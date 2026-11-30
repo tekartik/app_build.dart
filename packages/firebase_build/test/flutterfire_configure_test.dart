@@ -2,6 +2,11 @@ import 'package:path/path.dart';
 import 'package:tekartik_firebase_build/flutterfire_configure.dart';
 import 'package:test/test.dart';
 
+/// [path] as the options keep it, absolute and normalized: unchanged on
+/// Linux and macOS, `D:\tmp\my_app` for `/tmp/my_app` on Windows (the drive
+/// of the current folder).
+String _abs(String path) => normalize(absolute(path));
+
 void main() {
   group('FirebaseFlutterProjectOptions', () {
     test('defaults', () {
@@ -10,7 +15,7 @@ void main() {
         path: '/tmp/my_app',
       );
       expect(options.projectId, 'my-project');
-      expect(options.path, '/tmp/my_app');
+      expect(options.path, _abs('/tmp/my_app'));
       expect(options.platforms, isEmpty);
       expect(options.firebaseOptionsFile, 'lib/firebase_options.dart');
     });
@@ -29,7 +34,7 @@ void main() {
         platforms: ['web'],
       ).copyWith(firebaseOptionsFile: 'lib/firebase_options_dev.dart');
       expect(options.projectId, 'my-project');
-      expect(options.path, '/tmp/my_app');
+      expect(options.path, _abs('/tmp/my_app'));
       expect(options.platforms, ['web']);
       expect(options.firebaseOptionsFile, 'lib/firebase_options_dev.dart');
     });
@@ -47,7 +52,7 @@ void main() {
         path: '/tmp/my_app',
         platforms: ['web'],
       );
-      expect(builder.path, '/tmp/my_app');
+      expect(builder.path, _abs('/tmp/my_app'));
       expect(builder.options.projectId, 'my-project-dev');
       expect(builder.options.platforms, ['web']);
       expect(
@@ -68,7 +73,7 @@ void main() {
           path: '/tmp/my_app',
         ),
       );
-      expect(builder.path, '/tmp/my_app');
+      expect(builder.path, _abs('/tmp/my_app'));
     });
 
     test('configure command, every platform, default file', () {

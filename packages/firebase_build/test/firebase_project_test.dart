@@ -2,6 +2,11 @@ import 'package:path/path.dart';
 import 'package:tekartik_firebase_build/firebase_project.dart';
 import 'package:test/test.dart';
 
+/// [path] as the options keep it, absolute and normalized: unchanged on
+/// Linux and macOS, `D:\tmp\my_app` for `/tmp/my_app` on Windows (the drive
+/// of the current folder).
+String _abs(String path) => normalize(absolute(path));
+
 void main() {
   group('firebaseFunctionsDeployOnly', () {
     test('every function when none is named', () {
@@ -34,10 +39,10 @@ void main() {
         path: '/tmp/my_dartff',
       );
       expect(options.projectId, 'my-project');
-      expect(options.path, '/tmp/my_dartff');
+      expect(options.path, _abs('/tmp/my_dartff'));
       expect(options.functions, isNull);
       expect(options.functionsSource, 'functions');
-      expect(options.functionsSourcePath, '/tmp/my_dartff/functions');
+      expect(options.functionsSourcePath, _abs('/tmp/my_dartff/functions'));
       expect(options.functionsEntryPoint, 'bin/server.dart');
       expect(options.functionsTargetOs, 'linux');
       expect(options.functionsTargetArch, 'x64');
@@ -55,7 +60,7 @@ void main() {
       ).copyWith(functionsSource: 'ff', functionsTargetArch: 'arm64');
       expect(options.projectId, 'my-project');
       expect(options.functions, ['a']);
-      expect(options.functionsSourcePath, '/tmp/my_dartff/ff');
+      expect(options.functionsSourcePath, _abs('/tmp/my_dartff/ff'));
       expect(options.functionsTargetArch, 'arm64');
       expect(options.functionsTargetOs, 'linux');
     });
@@ -69,7 +74,7 @@ void main() {
           path: '/tmp/my_dartff',
         ),
       );
-      expect(builder.path, '/tmp/my_dartff');
+      expect(builder.path, _abs('/tmp/my_dartff'));
     });
   });
 
@@ -84,7 +89,7 @@ void main() {
         path: '/tmp/my_app',
       );
       expect(builder.options.projectId, 'my-project');
-      expect(builder.path, '/tmp/my_app/deploy/firebase/firestore');
+      expect(builder.path, _abs('/tmp/my_app/deploy/firebase/firestore'));
     });
 
     test('the app defaults to the current directory', () {
@@ -101,7 +106,7 @@ void main() {
           path: '/tmp/my_app',
           firestoreDir: 'firebase',
         ).path,
-        '/tmp/my_app/firebase',
+        _abs('/tmp/my_app/firebase'),
       );
       expect(
         FirebaseProjectBuilderExt.firestoreFolder(
@@ -109,7 +114,7 @@ void main() {
           path: '/tmp/my_app',
           firestoreDir: '/tmp/elsewhere',
         ).path,
-        '/tmp/elsewhere',
+        _abs('/tmp/elsewhere'),
       );
     });
   });
