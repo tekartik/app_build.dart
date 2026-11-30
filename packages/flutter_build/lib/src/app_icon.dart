@@ -92,7 +92,10 @@ class FlutterAppLinuxDesktopEntry {
 /// [linuxDataHome] is that data folder, `$XDG_DATA_HOME` or
 /// `~/.local/share` when null. A menu entry that exists is replaced only
 /// when this function wrote it (it carries a line saying so): one written
-/// by the app itself or by hand is left as it is.
+/// by the app itself or by hand is left as it is. The icon in the theme is
+/// left not older than the image, even when its content did not change, so
+/// that [flutterAppLinuxIconsUpToDate] tells it is up to date without
+/// reading the image.
 ///
 /// Returns the paths of the files written: the ones whose content changed,
 /// so none when the icons are up to date, when the app has no image or when
@@ -139,19 +142,15 @@ Future<List<String>> flutterAppWriteIcons({
   // Linux: the icon theme of the user and the application id of the app.
   String? linuxTheme;
   String? linuxApplicationId;
+  String? linuxIcon;
   if (platform == 'linux') {
     var dataHome = linuxDataHome ?? _xdgDataHome();
     linuxApplicationId = _linuxApplicationId(appPath);
     if (dataHome != null && linuxApplicationId != null) {
       linuxDataHome = dataHome;
       linuxTheme = join(dataHome, 'icons', 'hicolor');
-      files[join(
-        linuxTheme,
-        '${_linuxSize}x$_linuxSize',
-        'apps',
-        '$linuxApplicationId.png',
-      )] = (picture) =>
-          img.encodePng(picture.draw(_linuxSize));
+      linuxIcon = _linuxThemeIconPath(dataHome, linuxApplicationId);
+      files[linuxIcon] = (picture) => img.encodePng(picture.draw(_linuxSize));
     }
   }
   if (files.isEmpty) {
@@ -163,6 +162,11 @@ Future<List<String>> flutterAppWriteIcons({
     var bytes = encode(picture);
     var file = File(path);
     if (file.existsSync() && _sameBytes(await file.readAsBytes(), bytes)) {
+      // The same icon from an image touched since (a checkout): dated now,
+      // flutterAppLinuxIconsUpToDate then needs no image read.
+      if (path == linuxIcon && _isOlderThan(file, iconPath)) {
+        await file.setLastModified(DateTime.now());
+      }
       continue;
     }
     await file.parent.create(recursive: true);
@@ -175,8 +179,8 @@ Future<List<String>> flutterAppWriteIcons({
     }
     if (linuxDesktopEntry != null) {
       var desktopFile = await _writeLinuxDesktopEntry(
-        join(linuxDataHome!, 'applications', '$linuxApplicationId.desktop'),
-        applicationId: linuxApplicationId!,
+        _linuxDesktopEntryPath(linuxDataHome!, linuxApplicationId!),
+        applicationId: linuxApplicationId,
         entry: linuxDesktopEntry,
       );
       if (desktopFile != null) {
@@ -186,6 +190,83 @@ Future<List<String>> flutterAppWriteIcons({
   }
   return written;
 }
+
+/// True when the linux icons of the flutter app at [appPath] are in place:
+/// [flutterAppWriteIcons] on linux would write nothing. A quick check, a few
+/// file stats and no image read, for a launcher to call before each run of
+/// the app (writing the icons reads and draws the image, about 0.1 s).
+///
+/// Its icon, `<data>/icons/hicolor/256x256/apps/<application id>.png`, must
+/// exist and be no older than [iconPath] (the image of the app,
+/// [findFlutterAppIconPath] of [appPath] when null). When
+/// [linuxDesktopEntry] is given, its menu entry,
+/// `<data>/applications/<application id>.desktop`, must exist and be up to
+/// date, unless [flutterAppWriteIcons] did not write it (one the app writes
+/// itself is never replaced, so it is in place).
+///
+/// [linuxDataHome] is the data folder of the user (`<data>`),
+/// `$XDG_DATA_HOME` or `~/.local/share` when null.
+///
+/// False when the app has no linux project (or no application id in it):
+/// the project must be created first, its icons are not in place. True when
+/// there is nothing to write: the app has no image, the data folder of the
+/// user is unknown.
+bool flutterAppLinuxIconsUpToDate({
+  required String appPath,
+  String? iconPath,
+  String? linuxDataHome,
+  FlutterAppLinuxDesktopEntry? linuxDesktopEntry,
+}) {
+  iconPath ??= findFlutterAppIconPath(appPath);
+  var dataHome = linuxDataHome ?? _xdgDataHome();
+  if (iconPath == null || dataHome == null) {
+    return true;
+  }
+  var applicationId = _linuxApplicationId(appPath);
+  if (applicationId == null) {
+    return false;
+  }
+  var icon = File(_linuxThemeIconPath(dataHome, applicationId));
+  if (!icon.existsSync() || _isOlderThan(icon, iconPath)) {
+    return false;
+  }
+  if (linuxDesktopEntry != null) {
+    var desktopFile = File(_linuxDesktopEntryPath(dataHome, applicationId));
+    if (!desktopFile.existsSync()) {
+      return false;
+    }
+    var existing = desktopFile.readAsStringSync();
+    var content = _linuxDesktopEntryContent(
+      applicationId: applicationId,
+      entry: linuxDesktopEntry,
+    );
+    if (existing != content && existing.contains(_linuxDesktopEntryMark)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// True when the file at [file] was last modified before the one at
+/// [otherPath].
+bool _isOlderThan(File file, String otherPath) =>
+    file.lastModifiedSync().isBefore(File(otherPath).lastModifiedSync());
+
+/// The icon of the linux app [applicationId] in the icon theme of the user
+/// whose data folder is [dataHome].
+String _linuxThemeIconPath(String dataHome, String applicationId) => join(
+  dataHome,
+  'icons',
+  'hicolor',
+  '${_linuxSize}x$_linuxSize',
+  'apps',
+  '$applicationId.png',
+);
+
+/// The menu entry of the linux app [applicationId] in the data folder of
+/// the user [dataHome].
+String _linuxDesktopEntryPath(String dataHome, String applicationId) =>
+    join(dataHome, 'applications', '$applicationId.desktop');
 
 /// The data folder of the user on linux: `$XDG_DATA_HOME` when it is an
 /// absolute path, else `~/.local/share`; null when the home is unknown.
@@ -231,18 +312,10 @@ Future<String?> _writeLinuxDesktopEntry(
   required String applicationId,
   required FlutterAppLinuxDesktopEntry entry,
 }) async {
-  var content = [
-    '[Desktop Entry]',
-    'Type=Application',
-    'Name=${entry.name}',
-    'Exec=${_linuxDesktopExec(entry.executable)}',
-    'Icon=$applicationId',
-    'Terminal=false',
-    'Categories=Utility;',
-    'StartupWMClass=$applicationId',
-    _linuxDesktopEntryMark,
-    '',
-  ].join('\n');
+  var content = _linuxDesktopEntryContent(
+    applicationId: applicationId,
+    entry: entry,
+  );
   var file = File(path);
   if (file.existsSync()) {
     var existing = await file.readAsString();
@@ -254,6 +327,24 @@ Future<String?> _writeLinuxDesktopEntry(
   await file.writeAsString(content, flush: true);
   return path;
 }
+
+/// The content of the linux menu entry [entry] of the app [applicationId],
+/// marked as written by [flutterAppWriteIcons].
+String _linuxDesktopEntryContent({
+  required String applicationId,
+  required FlutterAppLinuxDesktopEntry entry,
+}) => [
+  '[Desktop Entry]',
+  'Type=Application',
+  'Name=${entry.name}',
+  'Exec=${_linuxDesktopExec(entry.executable)}',
+  'Icon=$applicationId',
+  'Terminal=false',
+  'Categories=Utility;',
+  'StartupWMClass=$applicationId',
+  _linuxDesktopEntryMark,
+  '',
+].join('\n');
 
 /// [executable] as the `Exec` of a linux menu entry: in double quotes when
 /// it holds a character the entry reserves (a space...), `%` doubled.

@@ -11,4 +11,5 @@ export 'src/app_icon.dart'
         FlutterAppLinuxDesktopEntry,
         findFlutterAppIconPath,
         flutterAppIconFromSvg,
+        flutterAppLinuxIconsUpToDate,
         flutterAppWriteIcons;

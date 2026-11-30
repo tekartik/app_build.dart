@@ -481,6 +481,95 @@ void main() {
       expect(await write(executable: '/opt/my_app/my_app'), isEmpty);
       expect(Directory(dataHome).existsSync(), isFalse);
     });
+
+    group('flutterAppLinuxIconsUpToDate', () {
+      bool upToDate({String? executable}) => flutterAppLinuxIconsUpToDate(
+        appPath: app.path,
+        linuxDataHome: dataHome,
+        linuxDesktopEntry: executable == null
+            ? null
+            : FlutterAppLinuxDesktopEntry(
+                name: 'my_app',
+                executable: executable,
+              ),
+      );
+
+      /// Dates the icon in the theme a minute before the image of the app,
+      /// as when the image changed or was touched since it was written.
+      void dateIconBeforeImage() {
+        themeIcon.setLastModifiedSync(
+          imgFile(
+            'app_icon.png',
+          ).lastModifiedSync().subtract(const Duration(minutes: 1)),
+        );
+      }
+
+      test('the icon written: in place, until the image is newer', () async {
+        createLinuxProject();
+        writeIcon(_solid(64, 64, 255, 0, 0, 255));
+        expect(upToDate(), isFalse);
+
+        await write();
+        expect(upToDate(), isTrue);
+
+        writeIcon(_solid(64, 64, 0, 255, 0, 255));
+        dateIconBeforeImage();
+        expect(upToDate(), isFalse);
+        expect(await write(), [themeIcon.path]);
+        expect(upToDate(), isTrue);
+      });
+
+      test('an image only touched (a checkout): the same icon, dated, then '
+          'in place', () async {
+        createLinuxProject();
+        writeIcon(_solid(64, 64, 255, 0, 0, 255));
+        await write();
+        dateIconBeforeImage();
+        expect(upToDate(), isFalse);
+
+        expect(await write(), isEmpty);
+
+        expect(upToDate(), isTrue);
+      });
+
+      test(
+        'its menu entry: missing, written, then the release moved',
+        () async {
+          createLinuxProject();
+          writeIcon(_solid(64, 64, 255, 0, 0, 255));
+          await write();
+          expect(upToDate(executable: '/opt/my_app/my_app'), isFalse);
+
+          await write(executable: '/opt/my_app/my_app');
+          expect(upToDate(executable: '/opt/my_app/my_app'), isTrue);
+
+          expect(upToDate(executable: '/home/me/my_app/my_app'), isFalse);
+        },
+      );
+
+      test('a menu entry it did not write is in place', () async {
+        createLinuxProject();
+        writeIcon(_solid(64, 64, 255, 0, 0, 255));
+        await write();
+        desktopFile
+          ..createSync(recursive: true)
+          ..writeAsStringSync('[Desktop Entry]\nName=Mine\n');
+
+        expect(upToDate(executable: '/opt/my_app/my_app'), isTrue);
+      });
+
+      test('no linux project: not in place, it is to be created', () {
+        writeIcon(_solid(64, 64, 255, 0, 0, 255));
+
+        expect(upToDate(), isFalse);
+      });
+
+      test('no image: nothing to write, in place', () {
+        createLinuxProject();
+
+        expect(upToDate(executable: '/opt/my_app/my_app'), isTrue);
+      });
+    });
   });
 
   group('flutterAppIconFromSvg', () {

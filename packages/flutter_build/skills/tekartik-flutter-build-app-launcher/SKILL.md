@@ -87,8 +87,15 @@ package sources and starts it. `flutterAppLauncherMain` is that executable.
   gives it `Icon=<application id>`. In a test, always pass a
   `linuxDataHome` of the test: the default is the real home of the user.
   Never commit generated icons, nor a platform folder for them.
-  A new image needs a rebuild (`<app> -- -u`, or a version bump). Alone:
-  `flutterAppWriteIcons(appPath:, iconPath:, platform:)` and
+  On macos and windows a new image needs a rebuild (`<app> -- -u`, or a
+  version bump). On linux (0.2.14) `buildIfNeededAndRun` also calls
+  `applyLinuxIcons()` before a run that does not build: when
+  `flutterAppLinuxIconsUpToDate` (file stats only, no image read) says the
+  icon or the entry is missing, older than the image or for a moved
+  release, `createHostProject` (the `linux/` project created when missing,
+  kept when there) writes them; never throws. Alone:
+  `flutterAppWriteIcons(appPath:, iconPath:, platform:)`,
+  `flutterAppLinuxIconsUpToDate(appPath:)` and
   `findFlutterAppIconPath(appPath)` of
   `package:tekartik_flutter_build/app_icon.dart`.
 * The drawing of the icon is kept next to it, `img/app_icon.svg` (square,

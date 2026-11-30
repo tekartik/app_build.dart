@@ -35,8 +35,8 @@ class FlutterAppHostLauncher {
   final bool killTree;
 
   /// On linux, the data folder of the user the icon of the app and its menu
-  /// entry are written in ([createHostProject]); `$XDG_DATA_HOME` or
-  /// `~/.local/share` when null.
+  /// entry are written in ([createHostProject], [applyLinuxIcons]);
+  /// `$XDG_DATA_HOME` or `~/.local/share` when null.
   final String? linuxDataHome;
 
   /// The app builder.
@@ -206,10 +206,7 @@ class FlutterAppHostLauncher {
         iconPath: iconPath,
         linuxDataHome: linuxDataHome,
         // On linux only: the entry of the deployed release.
-        linuxDesktopEntry: FlutterAppLinuxDesktopEntry(
-          name: packageName,
-          executable: deployedExePath,
-        ),
+        linuxDesktopEntry: _linuxDesktopEntry,
       );
       if (written.isNotEmpty) {
         // In the host project, or (linux) in the data folder of the user.
@@ -220,6 +217,48 @@ class FlutterAppHostLauncher {
           '${basename(iconPath)}',
         );
       }
+    } catch (e) {
+      stderr.writeln('App icon not applied: $e');
+    }
+  }
+
+  /// The menu entry of the app on linux: [packageName] starting
+  /// [deployedExePath].
+  FlutterAppLinuxDesktopEntry get _linuxDesktopEntry =>
+      FlutterAppLinuxDesktopEntry(
+        name: packageName,
+        executable: deployedExePath,
+      );
+
+  /// On linux, puts the icon of the app and its menu entry in place when
+  /// they are not ([flutterAppLinuxIconsUpToDate]: missing, older than the
+  /// image of the app, the release moved), see [createHostProject]: the
+  /// linux project (`linux/`, git ignored, where the application id is) is
+  /// created when missing, an existing one is kept as it is. When they are
+  /// in place it costs a few file stats, the image is not read.
+  ///
+  /// Called by [buildIfNeededAndRun] before a run that does not build, so
+  /// that a release built before the app had an icon (or before the
+  /// launcher wrote linux icons) shows it from its next start, without a
+  /// rebuild. Nothing on macos and windows, where the icons are in the
+  /// release: they change with a rebuild. Never throws: an icon that
+  /// cannot be applied is reported, the app runs anyway.
+  Future<void> applyLinuxIcons() async {
+    if (!Platform.isLinux) {
+      return;
+    }
+    try {
+      var iconPath = findFlutterAppIconPath(path);
+      if (iconPath == null ||
+          flutterAppLinuxIconsUpToDate(
+            appPath: path,
+            iconPath: iconPath,
+            linuxDataHome: linuxDataHome,
+            linuxDesktopEntry: _linuxDesktopEntry,
+          )) {
+        return;
+      }
+      await createHostProject();
     } catch (e) {
       stderr.writeln('App icon not applied: $e');
     }
@@ -258,7 +297,9 @@ class FlutterAppHostLauncher {
 
   /// Runs the deployed release with [arguments] (see [run]), building it
   /// first when not deployed yet, when [isOutdated] (the pubspec version
-  /// bumped) or when [rebuild] or [pubUpgrade] is true.
+  /// bumped) or when [rebuild] or [pubUpgrade] is true. Without a build, on
+  /// linux, the icon of the app is put in place first when it is not
+  /// ([applyLinuxIcons]).
   Future<int> buildIfNeededAndRun({
     List<String> arguments = const [],
     bool rebuild = false,
@@ -267,6 +308,8 @@ class FlutterAppHostLauncher {
     if (rebuild || pubUpgrade || !isDeployed || isOutdated) {
       stdout.writeln('Building $packageName in $path');
       await build(pubUpgrade: pubUpgrade);
+    } else {
+      await applyLinuxIcons();
     }
     return await run(arguments);
   }

@@ -257,7 +257,12 @@ packages:
       expect(
         arguments(),
         pubGlobalActivateArguments('my_app', {
-          'path': normalize(absolute('/src/my_tools/packages/my_app')),
+          // Resolved from the folder of the lock: on Windows, a path
+          // without a drive is on the drive of that folder (the temp one,
+          // not always the one of the current folder).
+          'path': normalize(
+            absolute(join(global, '/src/my_tools/packages/my_app')),
+          ),
         }),
       );
 
@@ -398,6 +403,61 @@ packages:
         expect(hostIcon.readAsStringSync(), 'the icon of flutter create');
       },
     );
+
+    test('a release built before the icon: on linux, applied at its next run '
+        'without a build, once', () async {
+      appIcon.writeAsBytesSync(
+        img.encodePng(
+          img.Image(width: 64, height: 64, numChannels: 4)
+            ..clear(img.ColorRgba8(255, 0, 0, 255)),
+        ),
+      );
+      // The deployed release, its version the one of the pubspec.
+      var exe = File(launcher.deployedExePath);
+      await exe.parent.create(recursive: true);
+      await exe.writeAsString('#!/bin/sh\nexit 3\n');
+      await Shell(verbose: false).run('chmod +x ${shellArgument(exe.path)}');
+      var desktopFile = File(
+        join(dataHome, 'applications', 'com.example.my_app.desktop'),
+      );
+      if (Platform.isLinux) {
+        // The icon of the theme dated before the image: not in place.
+        hostIcon.setLastModifiedSync(
+          appIcon.lastModifiedSync().subtract(const Duration(minutes: 1)),
+        );
+      }
+
+      expect(await launcher.buildIfNeededAndRun(), 3);
+
+      if (Platform.isLinux) {
+        var icon = img.decodeImage(hostIcon.readAsBytesSync())!;
+        var middle = icon.getPixel(icon.width ~/ 2, icon.height ~/ 2);
+        expect([middle.r, middle.g, middle.b, middle.a], [255, 0, 0, 255]);
+        expect(
+          desktopFile.readAsStringSync(),
+          contains('Exec=${launcher.deployedExePath}\n'),
+        );
+        // In place: the next run does not read the image. Another one, dated
+        // before the icon, is not applied.
+        appIcon
+          ..writeAsBytesSync(
+            img.encodePng(
+              img.Image(width: 64, height: 64, numChannels: 4)
+                ..clear(img.ColorRgba8(0, 0, 255, 255)),
+            ),
+          )
+          ..setLastModifiedSync(
+            hostIcon.lastModifiedSync().subtract(const Duration(minutes: 1)),
+          );
+        expect(await launcher.buildIfNeededAndRun(), 3);
+        icon = img.decodeImage(hostIcon.readAsBytesSync())!;
+        middle = icon.getPixel(icon.width ~/ 2, icon.height ~/ 2);
+        expect([middle.r, middle.g, middle.b, middle.a], [255, 0, 0, 255]);
+      } else {
+        // macos, windows: the icons are in the release, changed by a build.
+        expect(hostIcon.readAsStringSync(), 'the icon of flutter create');
+      }
+    }, testOn: '!windows');
   });
 
   test('buildIfNeededAndRun deployed', () async {

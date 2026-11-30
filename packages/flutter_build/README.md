@@ -176,9 +176,16 @@ project from it, so they come back with a project created again:
   id>`). They stay when the app is deleted: remove them by hand.
 
 In pure Dart (`package:image`), nothing to install on the host; the files
-are written only when they change. A new image shows after a rebuild
-(`my_app -- --upgrade`, or a version bump). Without the launcher:
-`flutterAppWriteIcons(appPath:, iconPath:, platform:, linuxDataHome:,
+are written only when they change. On macOS and Windows a new image shows
+after a rebuild (`my_app -- --upgrade`, or a version bump). On Linux the
+launcher also puts the icon and the menu entry in place at each start that
+does not build, when they are missing, older than the image or the release
+moved (a few file stats when they are in place, the image is not read), the
+`linux/` project created first when missing (an existing one is kept): a
+release built before the app had an icon shows it from its next start.
+Without the launcher: `flutterAppWriteIcons(appPath:, iconPath:,
+platform:, linuxDataHome:, linuxDesktopEntry:)` and
+`flutterAppLinuxIconsUpToDate(appPath:, linuxDataHome:,
 linuxDesktopEntry:)` of `package:tekartik_flutter_build/app_icon.dart`.
 
 The image can be kept with its drawing, `img/app_icon.svg` (square, any
