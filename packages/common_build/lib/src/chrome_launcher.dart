@@ -62,9 +62,14 @@ class ChromeProcess {
     var portFile = File(join(profile.path, 'DevToolsActivePort'));
     for (var i = 0; i < 200 && !exited; i++) {
       if (portFile.existsSync()) {
-        var port = int.tryParse(
-          (await portFile.readAsLines()).firstOrNull ?? '',
-        );
+        int? port;
+        try {
+          port = int.tryParse((await portFile.readAsLines()).firstOrNull ?? '');
+        } on FileSystemException {
+          // Chrome is still writing it: on Windows the file cannot be opened
+          // meanwhile ("being used by another process"). Read at the next
+          // turn.
+        }
         if (port != null && process != null) {
           return ChromeProcess._(shell, process!, done, profile, port);
         }
