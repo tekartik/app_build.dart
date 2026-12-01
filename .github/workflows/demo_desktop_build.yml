@@ -1,0 +1,141 @@
+# The desktop release of the demo app (example/demo_flutter_app), built,
+# packaged and tried on GitHub's runners by its tool/desktop_release.dart
+# --check: on Windows the app folder, its .zip and its Inno Setup 7
+# installer (installed silently for the user, started, uninstalled); on
+# Linux its .tar.gz and .deb (installed with apt-get, started under
+# xvfb-run, removed); on macOS a .zip of the .app (unzipped, started) and a
+# .dmg (mounted, checked).
+#
+# The files made are the artifacts of the run, to check them: at the bottom
+# of its page, for a signed in GitHub user, deleted after `retention-days`
+# (3 by default; 3 for a scheduled run). Nothing else is kept: no release,
+# no tag.
+#
+# Nothing is published. When the secret DESKTOP_PUBLISH is defined, a last
+# step runs `dart run tekartik_flutter_build:desktop_publish`: for now it
+# only lists the files a publication would take (name, key, size, SHA-256),
+# in the log and the summary of the run.
+name: Demo desktop build
+on:
+  workflow_dispatch:
+    inputs:
+      retention-days:
+        description: 'Days the files of the run are kept (1 to 90)'
+        type: number
+        default: 3
+  schedule:
+    - cron: '0 0 28 * *'  # at midnight, on day 28 of the month
+
+# A new run on the same ref cancels the older one.
+concurrency:
+  group: ${{ github.workflow_ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The step publishing the files runs when it is defined (any value for
+  # now: the files are only listed).
+  DESKTOP_PUBLISH: ${{ secrets.DESKTOP_PUBLISH }}
+  # A scheduled run has no input.
+  RETENTION_DAYS: ${{ inputs.retention-days || 3 }}
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: tekartik/ci.dart/.github/actions/setup_ci_flutter@v1
+      - name: Install Inno Setup 7
+        # The release winget installs (JRSoftware.InnoSetup.7), checked by
+        # its SHA-256.
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+          Invoke-WebRequest -OutFile $installer -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe'
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash
+          if ($hash -ne '8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0') {
+            throw "Inno Setup: unexpected SHA-256 $hash"
+          }
+          Start-Process -Wait -FilePath $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/ALLUSERS'
+          if (-not (Test-Path "$env:ProgramFiles\Inno Setup 7\ISCC.exe")) {
+            throw 'Inno Setup 7 is not installed'
+          }
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Build, package, check
+        working-directory: example/demo_flutter_app
+        run: dart run tool/desktop_release.dart --check
+      - name: Publish (the list of the files only, for now)
+        if: env.DESKTOP_PUBLISH != ''
+        working-directory: example/demo_flutter_app
+        run: dart run tekartik_flutter_build:desktop_publish build/desktop_release
+      # The files, as artifacts of the run (for a signed in user, deleted
+      # after RETENTION_DAYS).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-desktop-windows
+          path: |
+            example/demo_flutter_app/build/desktop_release/*.exe
+            example/demo_flutter_app/build/desktop_release/*.zip
+          retention-days: ${{ env.RETENTION_DAYS }}
+          compression-level: 0
+          if-no-files-found: error
+
+  linux:
+    name: Linux packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: tekartik/ci.dart/.github/actions/setup_ci_flutter@v1
+      - name: Linux build tools, xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev xvfb
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Build, package, check
+        working-directory: example/demo_flutter_app
+        run: dart run tool/desktop_release.dart --check
+      - name: Publish (the list of the files only, for now)
+        if: env.DESKTOP_PUBLISH != ''
+        working-directory: example/demo_flutter_app
+        run: dart run tekartik_flutter_build:desktop_publish build/desktop_release
+      # The files, as artifacts of the run (see the windows job).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-desktop-linux
+          path: |
+            example/demo_flutter_app/build/desktop_release/*.deb
+            example/demo_flutter_app/build/desktop_release/*.tar.gz
+          retention-days: ${{ env.RETENTION_DAYS }}
+          compression-level: 0
+          if-no-files-found: error
+
+  macos:
+    name: macOS packages
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: tekartik/ci.dart/.github/actions/setup_ci_flutter@v1
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Build, package, check
+        working-directory: example/demo_flutter_app
+        run: dart run tool/desktop_release.dart --check
+      - name: Publish (the list of the files only, for now)
+        if: env.DESKTOP_PUBLISH != ''
+        working-directory: example/demo_flutter_app
+        run: dart run tekartik_flutter_build:desktop_publish build/desktop_release
+      # The files, as artifacts of the run (see the windows job).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-desktop-macos
+          path: |
+            example/demo_flutter_app/build/desktop_release/*.zip
+            example/demo_flutter_app/build/desktop_release/*.dmg
+          retention-days: ${{ env.RETENTION_DAYS }}
+          compression-level: 0
+          if-no-files-found: error

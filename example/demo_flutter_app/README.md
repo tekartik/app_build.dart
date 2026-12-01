@@ -24,6 +24,34 @@ variant.
 The home page displays `debugEnvMap` so the build mode (debug/release) and
 compilation target (js/wasm) can be checked at runtime.
 
+## Desktop release
+
+`dart run tool/desktop_release.dart` builds the app for the desktop of the
+machine and packages it in `build/desktop_release/`, with
+`tekartik_flutter_build`: on Windows the app folder (the Visual C++
+runtime next to it), its `.zip` and its Inno Setup 7 installer; on Linux
+its `.tar.gz` (with `install.sh`) and `.deb`; on macOS a `.zip` of the
+`.app` and a `.dmg`. The `windows/`, `linux/` and `macos/` folders are
+generated when missing (`flutter create`): the example ignores them.
+`--no-build` packages the last build.
+
+`--check` then installs what was made, starts the app for 10 s and removes
+it: on Windows the installer, silently, for the user, in a temp folder
+(its uninstall and start menu entries checked, nothing left after its
+uninstaller); on Linux the `.deb` (`sudo apt-get`, the app under
+`xvfb-run`); on macOS the `.zip` unzipped in a temp folder (its app
+started) and the `.dmg` mounted (its app and its link to `/Applications`).
+Meant for CI, on a machine where the demo is not installed.
+
+The workflow `.github/workflows/demo_desktop_build.yml` of this
+repository runs it on GitHub's Windows, Linux and macOS runners (by hand,
+and monthly). The files made are the artifacts of the run, to check them:
+at the bottom of its page (for a signed in GitHub user), deleted after 3
+days (the `retention-days` input). Nothing is published: when the secret
+`DESKTOP_PUBLISH` is defined, a last step runs `dart run
+tekartik_flutter_build:desktop_publish`, which only lists the files a
+publication would take (in the log and the summary of the run).
+
 ## Getting Started
 
 This project is a starting point for a Flutter application.

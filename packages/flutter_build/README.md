@@ -60,6 +60,9 @@ otherwise (`FlutterWebAppBuildOptions.target` to choose).
 | `flutterWebAppsBuildSize`, `flutterWebBuildSizeWriteReport` | builds several apps and writes a markdown size report |
 | `flutterAppLauncherMain`, `FlutterAppHostLauncher` (`app_launcher.dart`) | the desktop app as a global command, below |
 | `flutterLinuxPackage` (`linux_package.dart`), `flutterWindowsPackage` (`windows_package.dart`) | the desktop release packaged for download, below |
+| `innoSetupBuild`, `innoSetupScript` (`inno_setup.dart`) | a Windows installer of that package (Inno Setup 7), below |
+| `flutterMacosPackage` (`macos_package.dart`) | the macOS release packaged for download: a `.zip` and a `.dmg`, below |
+| `flutterDesktopPublishFiles` (`desktop_publish.dart`), `dart run tekartik_flutter_build:desktop_publish` | the files a desktop release publishes, listed (nothing published yet), below |
 | `withFlutterTargetDevice`, `runFlutterDeviceTest` (`device_test.dart`) | the tests of an app on a device found or launched, below |
 | `FlutterRunMachine`, `flutterRunDevices` (`flutter_run_machine.dart`) | an app run in debug and controlled by a tool: hot reload, hot restart, stop, below |
 
@@ -240,6 +243,59 @@ version:, executable:), outputDir:)`:
 Windows file or installer version wants. Pure Dart but for the search of
 the runtime (`runtimeDir:` elsewhere). Neither is signed: Windows
 SmartScreen warns on the first run of what was downloaded.
+
+## Windows installer
+
+`package:tekartik_flutter_build/inno_setup.dart` makes the installer of
+that folder with Inno Setup 7 (`winget install JRSoftware.InnoSetup.7`;
+version 6 knows no `SetupArchitecture` and is never used):
+`innoSetupBuild(InnoSetupInfo(appId:, name:, version:, fileVersion:,
+publisher:, executable:, sourceDir: package.folder, outputDir:,
+outputBaseName:))` writes its script (`innoSetupScript`, beside it as
+`<outputBaseName>.iss`) and compiles it (`innoSetupCompiler()`: `ISCC.exe`
+of Inno Setup 7 for all users or for the user, else on the PATH).
+
+The installer is a 64-bit program for Windows 10 and later, for the user
+(no administrator rights: `%LOCALAPPDATA%\Programs\<name>`; for all users
+with `/ALLUSERS`), in English and French, with a start menu entry, an
+optional desktop icon and its uninstaller. Run over a version installed,
+it closes the app and replaces it: keep `appId` (a GUID) for ever.
+`runValueName`: the value the app writes in the user's `Run` key when it
+starts at login, removed by the uninstaller. Silent:
+`setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` (`/CURRENTUSER
+/DIR=<folder>` to choose), `{app}\unins000.exe /VERYSILENT` to remove it.
+The demo app builds, installs and removes one in CI
+(`example/demo_flutter_app/tool/desktop_release.dart`).
+
+## macOS packages for download
+
+`package:tekartik_flutter_build/macos_package.dart` packages the app
+bundle of the release build (`flutter build macos --release`,
+`flutterMacosReleaseAppDir(projectDir, appName:)`, `appName` its
+`PRODUCT_NAME`, the project name by default) with
+`flutterMacosPackage(appDir:, info: FlutterMacosPackageInfo(name:,
+displayName:, version:, appName:), outputDir:)`:
+
+- `<name>-<version>-macos.zip`: the `.app` (`ditto`: its links,
+  permissions and signature kept), unzipped anywhere;
+- `<name>-<version>-macos.dmg`: a compressed disk image (`hdiutil`) of the
+  `.app` and a link to `/Applications` to drag it to, `displayName` its
+  volume.
+
+Each with its size and SHA-256. macOS only. A universal app (arm64 and
+x86_64) as Flutter builds it, not signed nor notarized beyond what the
+build did: Gatekeeper asks before the first run of what was downloaded.
+
+## The files to publish
+
+`dart run tekartik_flutter_build:desktop_publish [folder]` lists the files
+a desktop release publishes from a folder (`build/desktop_release` by
+default; `flutterDesktopPublishFiles` of `desktop_publish.dart`): its
+packages and installers, not its folders nor installer scripts, each with
+its key (`flutterDesktopPublishKeyOf`: `setup.exe`, `zip`, `tar.gz`, `deb`,
+`dmg`..., whatever the version in its name), size and SHA-256; in the
+summary of a GitHub Actions run too (`GITHUB_STEP_SUMMARY`). It publishes
+nothing yet; exit code 1 when there is no file.
 
 ## Tests on a device
 
