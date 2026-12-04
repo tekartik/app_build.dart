@@ -257,10 +257,17 @@ class PageScreenshotter {
     );
     if (script != null) {
       await page.evaluate(script, awaitPromise: true);
-      await page.evaluate(
-        'Promise.all([...document.images].map((i) => i.decode().catch(() => 0)))',
-        awaitPromise: true,
-      );
+      // A lazy image below the fold never loads in a window sized view:
+      // its decode would never end. Loaded at once, a full page capture
+      // shows it; the wait is bounded all the same.
+      await page
+          .evaluate(
+            "document.querySelectorAll('img[loading=lazy]')"
+            ".forEach((i) => i.loading = 'eager');"
+            'Promise.all([...document.images].map((i) => i.decode().catch(() => 0)))',
+            awaitPromise: true,
+          )
+          .timeout(const Duration(seconds: 30), onTimeout: () => null);
     }
     await Future<void>.delayed(settle);
     if (fullPage && clipHeight == null) {
