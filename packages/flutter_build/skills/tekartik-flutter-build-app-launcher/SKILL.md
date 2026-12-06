@@ -7,10 +7,12 @@ description: >-
   and launching it, with package:tekartik_flutter_build/app_launcher.dart:
   flutterAppLauncherMain, FlutterAppHostLauncher (build, run,
   buildIfNeededAndRun, runDebug, install, deployPath, deployedExePath,
-  isDeployed, macosSandbox), findFlutterAppLauncherSourcePath,
+  isDeployed, isOutdated, macosSandbox), findFlutterAppLauncherSourcePath,
   pubspecLockSourcePath, and the dev menu items of
   package:tekartik_flutter_build/app_build_menu.dart
-  menuFlutterAppHostLauncherContent. Also when such an app needs an icon:
+  menuFlutterAppHostLauncherContent. Also when a change of such an app must
+  reach the other machines (bump its pubspec version: rebuilt on the next
+  launch everywhere), and when such an app needs an icon:
   one image (img/app_icon.webp, made from the drawing img/app_icon.svg) the
   launcher turns into the icons of the git ignored macos or windows project
   (package:tekartik_flutter_build/app_icon.dart flutterAppWriteIcons,
@@ -52,6 +54,20 @@ package sources and starts it. `flutterAppLauncherMain` is that executable.
   default, any library of the app); with `dart install` (AOT) from the
   `pubspec.lock` next to the installed bundle, a local path or the git
   checkout in the pub cache.
+* Rolling out a change to every host: bump the pubspec `version:` of the
+  app (the build number too, `1.0.1+2` to `1.0.2+3`) with the change. On
+  each launch `flutterAppLauncherMain` compares it with the `version.json`
+  of the deployed release (`FlutterAppHostLauncher.isOutdated`,
+  `deployedVersion`, `sourceVersion`; only the version name when the
+  pubspec has no build number): when they differ it prints `<app> 1.0.1+2
+  is deployed, its sources are 1.0.2+3: rebuilding`, kills the running app,
+  rebuilds the release (no `flutter pub upgrade`) and runs it. So the other
+  machines rebuild on their next launch once their checkout is pulled
+  (sources from a local path), with nothing to remember; without a bump a
+  pulled change stays unbuilt until `<app> -- -u`. A command installed from
+  git reads the checkout of the pub cache: it sees the bump once
+  reinstalled (`<app> -- --bin-install`). Commit the bump apart
+  (`chore(<app>): version 1.0.2+3`).
 * `FlutterAppHostLauncher(packageName:, path:)` gives the same build and run
   to `tool/` scripts and dev menus (`appBuilder`, `flavorBuilder` for the
   other build commands): `buildIfNeededAndRun(arguments:, rebuild:)` builds
