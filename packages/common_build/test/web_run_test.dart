@@ -19,6 +19,16 @@ void main() {
         expect(out, ['hello a b,c\$', 'done']);
       });
 
+      test('every line printed comes back, the last ones too', () async {
+        var out = <String>[];
+        await webRun(
+          'test/web_run/burst_main.dart',
+          compiler: compiler,
+          onOut: out.add,
+        );
+        expect(out, [for (var i = 0; i < 2000; i++) 'line $i']);
+      });
+
       test('main throws', () async {
         await expectLater(
           webRun(

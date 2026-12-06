@@ -32,7 +32,11 @@ description: >-
   files next to the page: a web worker script, an asset fetched by a
   relative url.
 * `print` and `console.log` go to `onOut` (stdout), `console.error` and
-  uncaught exceptions to `onErr` (stderr).
+  uncaught exceptions to `onErr` (stderr). Every line printed before main
+  ends is passed on before `webRun` completes, the last ones too: the
+  generated entry writes an end line (`tekartik_web_run_end`, never passed
+  on) that `webRun` waits for, as Chrome may answer before it sends the
+  console events it queued (the last lines were lost on a macOS runner).
 * Chrome: `findChromeExecutable` (`CHROME_EXECUTABLE`, then Chrome or
   Chromium on the path, the macOS app), a temporary profile (IndexedDB
   starts empty), `--autoplay-policy=no-user-gesture-required` (Web Audio

@@ -131,7 +131,7 @@ Future<String> runDevToolsChromeForm({
         await _waitFor(page, "!!document.getElementById('submit')");
         await Future<void>.delayed(stepDelay);
 
-        await _click(page, '#text');
+        await _clickUntilFocused(page, '#text');
         if (stepDelay > Duration.zero) {
           for (var char in text.split('')) {
             await page.call('Input.insertText', {'text': char});
@@ -140,6 +140,12 @@ Future<String> runDevToolsChromeForm({
         } else {
           await page.call('Input.insertText', {'text': text});
         }
+        // Typed in the field (or a clear failure, rather than an empty
+        // text posted).
+        await _waitFor(
+          page,
+          "document.getElementById('text').value === ${jsonEncode(text)}",
+        );
         await Future<void>.delayed(stepDelay);
 
         // Listening before the click.
@@ -278,6 +284,32 @@ Future<T> _clickUntil<T>(
   }
   throw TimeoutException(
     'click on $selector without effect: ${await _pageState(page)}',
+  );
+}
+
+/// Clicks the element matching [selector] until it has the focus, as
+/// [_clickUntil]: on a GitHub runner, the click of the text field on the
+/// virtual display once had no effect, the text typed then went nowhere and
+/// the form posted an empty text (2026-12-04).
+Future<void> _clickUntilFocused(CdpSession page, String selector) async {
+  var focused =
+      'document.activeElement === '
+      'document.querySelector(${jsonEncode(selector)})';
+  for (var attempt = 1; attempt <= 8; attempt++) {
+    if (attempt > 1) {
+      print('click $selector again ($attempt): ${await _pageState(page)}');
+    }
+    await _click(page, selector);
+    var stopwatch = Stopwatch()..start();
+    while (stopwatch.elapsed < const Duration(seconds: 3)) {
+      if (await page.evaluate(focused) == true) {
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
+  throw TimeoutException(
+    'click on $selector without focus: ${await _pageState(page)}',
   );
 }
 

@@ -36,6 +36,17 @@ class WebRunException implements Exception {
 /// completed) or of the uncaught error.
 const _doneGlobal = 'tekartikWebRunDone';
 
+/// The last console line of a run, written by the generated entry point
+/// once main ended, before its promise completes; never passed on.
+///
+/// Chrome may answer the evaluation awaiting the promise before it sends
+/// the console events of the last lines printed (it queues them): the
+/// lines written before the marker are all received once it is.
+const _endMarker = 'tekartik_web_run_end';
+
+/// How long a run that completed waits for [_endMarker].
+const _endMarkerTimeout = Duration(seconds: 5);
+
 /// Runs the `main` of the Dart file [script] in a headless Chrome and
 /// completes when it completes (and one more event loop turn); throws a
 /// [WebRunException] when it throws
@@ -144,12 +155,19 @@ Future<void> webRun(
     );
     page = await chrome.openPage();
     var failed = Completer<String>();
+    var ended = Completer<void>();
     subscription = page.events.listen((event) {
       switch (event.method) {
         case 'Runtime.consoleAPICalled':
           var line = _consoleLine(event.params);
-          var type = event.params['type'];
-          (type == 'error' || type == 'warning' ? onErr : onOut)!(line);
+          if (line == _endMarker) {
+            if (!ended.isCompleted) {
+              ended.complete();
+            }
+          } else {
+            var type = event.params['type'];
+            (type == 'error' || type == 'warning' ? onErr : onOut)!(line);
+          }
         case 'Runtime.exceptionThrown':
           var details = event.params['exceptionDetails'] as Map?;
           var exception = details?['exception'] as Map?;
@@ -172,13 +190,19 @@ Future<void> webRun(
     await page.call('Page.navigate', {
       'url': '${server.uri}/index.html${query.isEmpty ? '' : '?$query'}',
     });
-    var done = page
-        .evaluate(_waitDone, awaitPromise: true)
-        .then((error) => error as String?);
+    var mainEnded = false;
+    var done = page.evaluate(_waitDone, awaitPromise: true).then((error) {
+      mainEnded = true;
+      return error as String?;
+    });
     var error = await Future.any<String?>([
       done,
       failed.future,
     ]).timeout(timeout, onTimeout: () => 'timeout after $timeout');
+    if (mainEnded) {
+      // The last lines printed may still be on their way.
+      await ended.future.timeout(_endMarkerTimeout, onTimeout: () {});
+    }
     if (error != null) {
       throw WebRunException(error);
     }
@@ -276,6 +300,9 @@ import '$importUri' as script;
 @JS('$_doneGlobal')
 external set _done(JSPromise<JSString?> value);
 
+@JS('console.log')
+external void _consoleLog(JSString line);
+
 Future<String?> _run() {
   var done = Completer<String?>();
   runZonedGuarded(() async {
@@ -299,7 +326,11 @@ Future<String?> _run() {
 }
 
 void main() {
-  _done = _run().then((error) => error?.toJS).toJS;
+  _done = _run().then((error) {
+    // After the lines of main: the runner waits for it (see webRun).
+    _consoleLog('$_endMarker'.toJS);
+    return error?.toJS;
+  }).toJS;
 }
 ''';
 
