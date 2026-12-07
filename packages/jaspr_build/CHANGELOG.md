@@ -1,3 +1,10 @@
+## 0.1.5
+
+- `JasprSite.check`: a tag written in a comment or in the text of a
+  `script`, `style`, `textarea` or `title` (an inline script building an
+  `<img src="...">` string) is no longer read as a link of the page; a
+  `<script src>` is still checked.
+
 ## 0.1.4
 
 - `JasprSite.build` on Windows: jaspr is started with the Dart that runs

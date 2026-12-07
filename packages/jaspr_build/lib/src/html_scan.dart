@@ -32,12 +32,35 @@ final _attributeRegExp = RegExp(
   r'''([a-zA-Z_:][-a-zA-Z0-9_:.]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?''',
 );
 
+/// A comment, or an element whose content is text, not tags (`script`,
+/// `style`, `textarea`, `title`), up to its end tag (or the end of the page,
+/// as a browser reads an unclosed one). The earliest one wins: a `<!--` in a
+/// script is script text, a `<script>` in a comment is comment.
+final _textContentRegExp = RegExp(
+  r'<!--.*?(?:-->|$)|<(script|style|textarea|title)\b([^>]*)>.*?(?:</\1\s*>|$)',
+  caseSensitive: false,
+  dotAll: true,
+);
+
+/// [html] without its comments and with its text elements emptied: their
+/// start tag kept (a `<script src>` is a link), their content dropped.
+String _htmlWithoutText(String html) => html.replaceAllMapped(
+  _textContentRegExp,
+  (match) => match.group(1) == null
+      ? ''
+      : '<${match.group(1)}${match.group(2)}></${match.group(1)}>',
+);
+
 /// The `a`, `link`, `img`, `script`, `meta`, `source`, `iframe`, `area` and
 /// `base` tags of [html]. Enough for pages a site generator wrote, not a
 /// parser.
+///
+/// As a browser reads them: a tag written in a comment or in the text of a
+/// `script`, `style`, `textarea` or `title` (an inline script building an
+/// `<img src="...">` string) is not one.
 List<HtmlTag> htmlScanTags(String html) {
   var tags = <HtmlTag>[];
-  for (var match in _tagRegExp.allMatches(html)) {
+  for (var match in _tagRegExp.allMatches(_htmlWithoutText(html))) {
     var attributes = <String, String>{};
     for (var attribute in _attributeRegExp.allMatches(match.group(2)!)) {
       var value =

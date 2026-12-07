@@ -149,6 +149,42 @@ void main() {
     ]);
   });
 
+  test('a tag in a script, a style or a comment is not a link', () async {
+    _validSite(site);
+    site.file('app.js', '');
+    site.file(
+      'fr/index.html',
+      site
+          .read('fr/index.html')
+          .replaceFirst(
+            '</body>',
+            '<script src="/app.js"></script>'
+                '<script>var html = \'<img src="\' + url + \'">\';'
+                ' var a = "<a href=\'/nope/\'>";</script>'
+                '<SCRIPT type="module">"<!--"; "<img src=/in-script.webp>"'
+                '</SCRIPT >'
+                '<style>.x::after { content: "<a href=/in-style/>"; }</style>'
+                '<!-- <a href="/in-comment/"> <script> -->'
+                '<img src="/after.webp"/></body>',
+          ),
+    );
+    expect((await check()).issues, ['fr/index.html: broken link /after.webp']);
+  });
+
+  test('a script src is still checked', () async {
+    _validSite(site);
+    site.file(
+      'fr/index.html',
+      site
+          .read('fr/index.html')
+          .replaceFirst(
+            '</body>',
+            '<script src="/missing.js">"<a href=/x/>"</script></body>',
+          ),
+    );
+    expect((await check()).issues, ['fr/index.html: broken link /missing.js']);
+  });
+
   test('srcset', () async {
     _validSite(site);
     site.file(
