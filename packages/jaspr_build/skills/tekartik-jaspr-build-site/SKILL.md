@@ -66,6 +66,13 @@ Future<void> main() async {
   (`String.fromEnvironment`, `bool.fromEnvironment`), and
   `<definePrefix>_APP_VERSION` when `appVersion` is set. Extra values go in
   `JasprSiteFlavor.defines` by full name.
+* To show the site's own version (a footer): opt in once with
+  `generateVersion(force: true)` of tekartik_common_build (writes
+  `lib/src/version.dart`, `pub_semver` in the site's dependencies), then
+  read `packageVersionText`. `JasprSite` is a `CommonAppBuilder`: `build`
+  rewrites the file from the pubspec version first, and
+  `bumpVersion(patch: true)` bumps a version without a build number (no
+  flag is the app default, which adds `+0`).
 * Every page except the 404 ones needs exactly one canonical link on the
   flavor url, and `<meta name="robots" content="noindex, nofollow">` exactly
   when the flavor is `noIndex`. `check` fails otherwise.

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart';
 import 'package:process_run/shell.dart';
+import 'package:tekartik_common_build/common_app_builder.dart';
 import 'package:tekartik_firebase_build/firebase_deploy.dart';
 
 import 'build_steps.dart';
@@ -15,8 +16,13 @@ import 'site_check.dart';
 /// The site reads `<definePrefix>_SITE_URL`, `<definePrefix>_SITE_NOINDEX`
 /// and, with [appVersion], `<definePrefix>_APP_VERSION` from
 /// `String.fromEnvironment` / `bool.fromEnvironment`.
-class JasprSite {
+///
+/// A [CommonAppBuilder] of tekartik_common_build: a site with a generated
+/// `lib/src/version.dart` (the version shown in its footer) gets it written
+/// from the pubspec version at each [build]; `bumpVersion` bumps it.
+class JasprSite implements CommonAppBuilder {
   /// The site package, absolute or relative to the current directory.
+  @override
   final String path;
 
   /// The prefix of the `--dart-define`s (`MYAPP` gives `MYAPP_SITE_URL`).
@@ -104,10 +110,14 @@ class JasprSite {
       '--dart-define=$key=$value',
   ];
 
-  /// `dart pub get`, `jaspr build` for [flavor], then [postBuild].
+  /// `lib/src/version.dart` written from the pubspec when the site has one
+  /// (`generateVersionIfNeeded`), `jaspr build` for [flavor], then
+  /// [postBuild]. No `dart pub get` first: `dart run` resolves the
+  /// dependencies itself when the pubspec, its overrides or the lock
+  /// changed.
   Future<void> build(JasprSiteFlavor flavor) async {
+    await generateVersionIfNeeded();
     var shell = Shell(workingDirectory: sitePath);
-    await shell.run('dart pub get');
     // The Dart that runs this, not `dart` by its name: on Windows that one
     // is a batch file (Flutter's `dart.bat`), and cmd reads the `|` of the
     // sitemap pattern as a pipe ("The system cannot find the path

@@ -1,3 +1,12 @@
+## 0.1.6
+
+- `JasprSite` is a `CommonAppBuilder` (tekartik_common_build): `build`
+  first writes the site's generated `lib/src/version.dart` from the pubspec
+  version (`generateVersionIfNeeded`, nothing for a site without one), so
+  a version shown on the pages is the one built; `bumpVersion` too.
+- `JasprSite.build` no longer runs `dart pub get` first: the `dart run` of
+  `jaspr build` resolves the dependencies itself when needed.
+
 ## 0.1.5
 
 - `JasprSite.check`: a tag written in a comment or in the text of a
