@@ -9,7 +9,9 @@ description: >-
   defines), JasprSiteHosting (headers, redirects), jasprSiteCheck,
   jasprSiteFirebaseJson, the jasprBuild* post build steps, i18n copies for
   Firebase Hosting language rewrites (English default, French by browser
-  language), pubspecVersion, webpConvert, jaspr_build_menu.dart
+  language), pubspecVersion, webpConvert, scriptPackagePath (the site
+  package of a tool), the share images and favicons of a site
+  (withPageImages, captureFaviconIco, icoFromPngs), jaspr_build_menu.dart
   (mainJasprSiteMenu, jasprSiteMenuContent), and the screenshots of a
   built site with headless Chrome in jaspr_screenshot.dart
   (jasprSiteScreenshots, captureSiteScreenshots, jasprBuildScreenshotPages,
@@ -73,6 +75,8 @@ Future<void> main() async {
   rewrites the file from the pubspec version first, and
   `bumpVersion(patch: true)` bumps a version without a build number (no
   flag is the app default, which adds `+0`).
+* A tool finds its site package with `scriptPackagePath()` (the nearest
+  `pubspec.yaml` above the script), so it runs from any folder.
 * Every page except the 404 ones needs exactly one canonical link on the
   flavor url, and `<meta name="robots" content="noindex, nofollow">` exactly
   when the flavor is `noIndex`. `check` fails otherwise.
@@ -209,6 +213,50 @@ Future<void> main() async {
     external: true,
   );
   print(result);
+}
+```
+
+### Share images and favicons
+
+The tool renders its own pages (a share image component, an svg icon),
+[withPageImages] serves them with the files of `web/` and captures each at
+its size in headless Chrome, transparent where the page paints nothing:
+
+```dart
+import 'package:jaspr/server.dart';
+import 'package:path/path.dart';
+import 'package:tekartik_jaspr_build/jaspr_build.dart';
+import 'package:tekartik_jaspr_build/jaspr_screenshot.dart';
+
+Future<void> main() async {
+  var site = scriptPackagePath();
+  await withPageImages(
+    root: join(site, 'web'),
+    pages: (path) async => switch (path) {
+      '/share/en.html' => (await renderComponent(shareImageDocument())).body,
+      '/icon.svg' => iconSvg().codeUnits,
+      _ => null,
+    },
+    action: (capture) async {
+      await capture(
+        '/share/en.html',
+        width: 1200,
+        height: 630,
+        file: join(site, 'web', 'og', 'en.png'),
+      );
+      await captureFaviconIco(
+        capture,
+        '/icon.svg',
+        icoFile: join(site, 'web', 'favicon.ico'),
+      );
+      await capture(
+        '/icon.svg',
+        width: 180,
+        height: 180,
+        file: join(site, 'web', 'apple-touch-icon.png'),
+      );
+    },
+  );
 }
 ```
 

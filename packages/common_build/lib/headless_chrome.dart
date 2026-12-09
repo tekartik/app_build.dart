@@ -5,7 +5,8 @@
 /// [HeadlessChrome] starts Chrome in a temporary profile, [DevToolsChrome]
 /// too, headless or in a window ([ChromeDisplay]: on a [VirtualDisplay] or on
 /// the desktop), [CdpSession] talks to a page, [StaticSiteServer] serves a
-/// build folder on a free local port.
+/// build folder on a free local port. [withPageImages] captures pages at a
+/// given size into pngs (share images, icons; [captureFaviconIco]).
 library;
 
 export 'package:tekartik_app_io_launcher/launcher.dart'
@@ -23,6 +24,8 @@ export 'src/headless_chrome.dart'
         HeadlessChrome,
         PageScreenshotter,
         pngSize;
+export 'src/page_images.dart'
+    show PageImageCapture, captureFaviconIco, withPageImages;
 export 'src/static_site_server.dart'
-    show StaticSiteServer, staticSiteFileOfPath;
+    show StaticSitePages, StaticSiteServer, staticSiteFileOfPath;
 export 'src/virtual_display.dart' show VirtualDisplay;

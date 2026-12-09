@@ -232,6 +232,13 @@ class PageScreenshotter {
   /// After the load and the fonts, [script] runs in the page (awaited when
   /// it returns a promise) and its images are decoded, then the capture
   /// waits [settle] (animations, client code).
+  ///
+  /// [transparent] keeps the pixels the page does not paint transparent (an
+  /// icon) instead of the white default background. Chrome keeps it for the
+  /// next captures, of its other pages too: capture the opaque images with
+  /// another [HeadlessChrome]. Without it, the background stays as it is
+  /// (an `Emulation.setDefaultBackgroundColorOverride` of the caller
+  /// included).
   Future<Uint8List> capture(
     Uri url,
     ScreenshotView view, {
@@ -239,8 +246,14 @@ class PageScreenshotter {
     bool fullPage = true,
     int? clipHeight,
     Duration settle = const Duration(milliseconds: 1600),
+    bool transparent = false,
   }) async {
     await _setSize(view, view.height);
+    if (transparent) {
+      await page.call('Emulation.setDefaultBackgroundColorOverride', {
+        'color': {'r': 0, 'g': 0, 'b': 0, 'a': 0},
+      });
+    }
     await page.call('Emulation.setEmulatedMedia', {
       'features': [
         {'name': 'prefers-color-scheme', 'value': view.dark ? 'dark' : 'light'},

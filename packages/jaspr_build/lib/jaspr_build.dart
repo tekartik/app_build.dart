@@ -4,6 +4,8 @@
 /// library never imports jaspr.
 library;
 
+export 'package:tekartik_common_build/script_package_path.dart'
+    show scriptPackagePath;
 export 'src/build_steps.dart'
     show
         jasprSiteTargetFileName,

@@ -22,7 +22,12 @@ export 'package:tekartik_common_build/headless_chrome.dart'
         findChromeExecutable,
         HeadlessChrome,
         PageScreenshotter,
-        pngSize;
+        pngSize,
+        PageImageCapture,
+        captureFaviconIco,
+        withPageImages,
+        StaticSitePages;
+export 'package:tekartik_common_build/ico.dart' show icoFromPngs;
 // From tekartik_common_build (site_screenshots.dart), exported as before.
 export 'package:tekartik_common_build/site_screenshots.dart'
     show

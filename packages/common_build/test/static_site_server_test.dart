@@ -89,4 +89,39 @@ void main() {
       await server.close();
     }
   }, timeout: const Timeout(Duration(seconds: 30)));
+
+  test('StaticSiteServer pages', () async {
+    var server = await StaticSiteServer.start(
+      root,
+      pages: (path) async => switch (path) {
+        '/made.svg' => '<svg/>'.codeUnits,
+        // Before the file of the same path.
+        '/faq/' => 'made faq'.codeUnits,
+        _ => null,
+      },
+    );
+    var client = HttpClient();
+    try {
+      Future<(int, String, String?)> get(String path) async {
+        var response = await (await client.getUrl(
+          Uri.parse('${server.uri}$path'),
+        )).close();
+        var body = await response.transform(systemEncoding.decoder).join();
+        return (
+          response.statusCode,
+          body,
+          response.headers.contentType?.mimeType,
+        );
+      }
+
+      expect(await get('/made.svg'), (200, '<svg/>', 'image/svg+xml'));
+      expect((await get('/faq/')).$2, 'made faq');
+      // The other paths are the files.
+      expect(await get('/'), (200, 'home', 'text/html'));
+      expect((await get('/missing')).$1, 404);
+    } finally {
+      client.close(force: true);
+      await server.close();
+    }
+  }, timeout: const Timeout(Duration(seconds: 30)));
 }

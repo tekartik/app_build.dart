@@ -3,4 +3,4 @@
 library;
 
 export 'src/static_site_server.dart'
-    show StaticSiteServer, staticSiteFileOfPath;
+    show StaticSitePages, StaticSiteServer, staticSiteFileOfPath;

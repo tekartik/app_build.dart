@@ -1,3 +1,12 @@
+## 0.1.7
+
+- `jaspr_screenshot.dart` exports the image captures of
+  tekartik_common_build 1.1.0: `withPageImages` (a share image page
+  rendered in the tool, an svg icon, captured at a given size into a png),
+  `captureFaviconIco`, `icoFromPngs`, `StaticSitePages`.
+- `jaspr_build.dart` exports `scriptPackagePath`: the site package of a
+  tool (`tool/<tool>.dart`), whatever the current folder.
+
 ## 0.1.6
 
 - `JasprSite` is a `CommonAppBuilder` (tekartik_common_build): `build`
