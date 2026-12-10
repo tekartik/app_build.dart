@@ -147,4 +147,56 @@ void main() {
     skip: noChrome ?? false,
     timeout: const Timeout(Duration(minutes: 1)),
   );
+
+  test(
+    'writeSvgWebIcons',
+    () async {
+      var web = join(dir.path, 'web');
+      Directory(web).createSync();
+      // A blue tile, a white mark.
+      File(join(web, 'logo.svg')).writeAsStringSync(
+        '<?xml version="1.0"?>'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
+        '<rect class="tile" width="512" height="512" rx="112" fill="#00f"/>'
+        '<g class="mark"><circle cx="256" cy="256" r="120" fill="#fff"/></g>'
+        '</svg>',
+      );
+      var files = await writeSvgWebIcons(webDir: web);
+      Uint8List png(String file) =>
+          File(joinAll([web, ...url.split(file)])).readAsBytesSync();
+      expect(files.map((file) => relative(file, from: web)).toList(), [
+        for (var file in [
+          'icons/Icon-192.png',
+          'icons/Icon-512.png',
+          'icons/Icon-maskable-192.png',
+          'icons/Icon-maskable-512.png',
+          'icons/apple-touch-icon.png',
+          'favicon.png',
+        ])
+          joinAll(url.split(file)),
+      ]);
+      expect(pngSize(png('icons/Icon-192.png')), (192, 192));
+      expect(pngSize(png('icons/Icon-maskable-512.png')), (512, 512));
+      expect(pngSize(png('icons/apple-touch-icon.png')), (180, 180));
+      expect(pngSize(png('favicon.png')), (64, 64));
+      // The rounded corner of the tile is transparent; the maskable and the
+      // home screen icon are square, the tile to the edges.
+      expect(pngFirstPixel(png('icons/Icon-192.png')).$4, 0);
+      expect(pngFirstPixel(png('favicon.png')).$4, 0);
+      expect(pngFirstPixel(png('icons/Icon-maskable-192.png')), (
+        0,
+        0,
+        255,
+        255,
+      ));
+      expect(pngFirstPixel(png('icons/apple-touch-icon.png')), (
+        0,
+        0,
+        255,
+        255,
+      ));
+    },
+    skip: noChrome ?? false,
+    timeout: const Timeout(Duration(minutes: 1)),
+  );
 }

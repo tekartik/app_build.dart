@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -84,4 +85,79 @@ Future<Uint8List> captureFaviconIco(
   await Directory(dirname(icoFile)).create(recursive: true);
   await File(icoFile).writeAsBytes(ico);
   return ico;
+}
+
+/// The png icons [writeSvgWebIcons] writes: the page of the logo drawn
+/// (`tile`, `square` or `maskable`), the file under the web folder (url
+/// style), its size in pixels.
+const _svgWebIcons = <(String, String, int)>[
+  ('tile', 'icons/Icon-192.png', 192),
+  ('tile', 'icons/Icon-512.png', 512),
+  ('maskable', 'icons/Icon-maskable-192.png', 192),
+  ('maskable', 'icons/Icon-maskable-512.png', 512),
+  ('square', 'icons/apple-touch-icon.png', 180),
+  ('tile', 'favicon.png', 64),
+];
+
+/// Writes the png icons of the web app of [webDir] drawn from its svg logo
+/// [svg] (a file of [webDir]) in headless Chrome ([executable], else
+/// [findChromeExecutable]): the svg stays the source, an install icon, a
+/// home screen icon and the favicon of an older browser want pngs.
+///
+/// The logo is drawn on a 512 grid: a `rect` of class `tile` (its
+/// background, its corners rounded by `rx`), the rest in groups of class
+/// `mark`. Written in [webDir]:
+/// - `icons/Icon-192.png`, `icons/Icon-512.png`: the logo as drawn, its
+///   corners transparent (the icons of `manifest.json`);
+/// - `icons/Icon-maskable-192.png`, `icons/Icon-maskable-512.png`: the tile
+///   square to the edges, the marks at 80 % around the center (the safe
+///   zone of a maskable icon: the system cuts its own shape);
+/// - `icons/apple-touch-icon.png` (180): the tile square, opaque (iOS
+///   rounds it, a transparent corner would turn black);
+/// - `favicon.png` (64): the logo as drawn.
+///
+/// Returns the files written.
+Future<List<String>> writeSvgWebIcons({
+  required String webDir,
+  String svg = 'logo.svg',
+  String? executable,
+}) async {
+  var source = (await File(
+    join(webDir, svg),
+  ).readAsString()).replaceFirst(RegExp(r'^\s*<\?xml[^>]*\?>'), '');
+  String page({bool square = false, bool safe = false}) =>
+      '''
+<!DOCTYPE html><html><head><style>
+html, body { margin: 0; background: transparent; }
+svg { display: block; width: 100vw; height: 100vh; }
+${square ? 'svg rect.tile { rx: 0; }' : ''}
+${safe ? 'svg .mark { transform: scale(0.8); transform-origin: 256px 256px; }' : ''}
+</style></head><body>$source</body></html>''';
+  var pages = {
+    '/_svg_web_icons/tile.html': page(),
+    '/_svg_web_icons/square.html': page(square: true),
+    '/_svg_web_icons/maskable.html': page(square: true, safe: true),
+  };
+  return withPageImages(
+    root: webDir,
+    executable: executable,
+    pages: (path) {
+      var html = pages[path];
+      return html == null ? null : utf8.encode(html);
+    },
+    action: (capture) async {
+      var files = <String>[];
+      for (var (kind, file, size) in _svgWebIcons) {
+        var path = joinAll([webDir, ...url.split(file)]);
+        await capture(
+          '/_svg_web_icons/$kind.html',
+          width: size,
+          height: size,
+          file: path,
+        );
+        files.add(path);
+      }
+      return files;
+    },
+  );
 }

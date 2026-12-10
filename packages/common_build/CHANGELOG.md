@@ -1,3 +1,9 @@
+## 1.2.0
+
+- `writeSvgWebIcons`: the png icons of a web app (install, maskable, iOS
+  home screen, favicon) drawn from its svg logo in headless Chrome; skill
+  `tekartik-common-build-web-icons`.
+
 ## 1.1.0
 
 - `withPageImages`: pages of a local server captured at a given size into

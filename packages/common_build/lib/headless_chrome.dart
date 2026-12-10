@@ -25,7 +25,7 @@ export 'src/headless_chrome.dart'
         PageScreenshotter,
         pngSize;
 export 'src/page_images.dart'
-    show PageImageCapture, captureFaviconIco, withPageImages;
+    show PageImageCapture, captureFaviconIco, withPageImages, writeSvgWebIcons;
 export 'src/static_site_server.dart'
     show StaticSitePages, StaticSiteServer, staticSiteFileOfPath;
 export 'src/virtual_display.dart' show VirtualDisplay;
