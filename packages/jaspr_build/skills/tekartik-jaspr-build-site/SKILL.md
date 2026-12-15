@@ -77,6 +77,13 @@ Future<void> main() async {
   flag is the app default, which adds `+0`).
 * A tool finds its site package with `scriptPackagePath()` (the nearest
   `pubspec.yaml` above the script), so it runs from any folder.
+* An `@client` island of a dependency is registered in the site's
+  generated client options as `<package>:<file>` (jaspr_builder's
+  `client_module` runs on every package): run build_runner in the site
+  after adding one, or the island stays server only.
+* jaspr indents the html it renders: inline elements side by side get a
+  space between them. A link inside a sentence is written as one
+  `RawText`.
 * Every page except the 404 ones needs exactly one canonical link on the
   flavor url, and `<meta name="robots" content="noindex, nofollow">` exactly
   when the flavor is `noIndex`. `check` fails otherwise.
