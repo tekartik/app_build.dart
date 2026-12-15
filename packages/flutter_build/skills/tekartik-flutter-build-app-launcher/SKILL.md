@@ -42,7 +42,11 @@ package sources and starts it. `flutterAppLauncherMain` is that executable.
   `<app> -- --upgrade` (`-u`, or `--pub-upgrade`) kills them too, runs
   `flutter pub upgrade` in the app folder, then rebuilds the release
   before running it (a restart on new sources and dependencies), `<app> -- --help` shows the
-  usage. `killTree: false` (`flutterAppLauncherMain`,
+  usage. Without the `--` (`<app> --help`, `dart run bin/<app>.dart --help`)
+  the launcher passes `--help` to the app, builds the release and starts it,
+  on the real desktop and data (an agent checking the help of a launcher
+  opened the app on the desktop of its user, 2026-12-15): an agent runs it with
+  `DISPLAY` and `WAYLAND_DISPLAY` unset. `killTree: false` (`flutterAppLauncherMain`,
   `FlutterAppHostLauncher`, 0.2.5) kills the app only, as if it was closed:
   for an app whose processes must outlive it (sessions held by `dtach`).
 * The release is built with `flutter build <host platform>` and copied to
