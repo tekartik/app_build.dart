@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:path/path.dart';
+import 'package:process_run/shell.dart';
 import 'package:tekartik_firebase_build/flutterfire_configure.dart';
 import 'package:test/test.dart';
 
@@ -41,6 +44,49 @@ void main() {
   });
 
   group('FirebaseFlutterProjectBuilder', () {
+    test(
+      'configure runs flutterfire with the folder of firebase first',
+      () async {
+        // flutterfire calls firebase, whose #!/usr/bin/env node must find
+        // the node beside it, not one earlier in the PATH.
+        var top = await Directory.systemTemp.createTemp('flutterfire_');
+        addTearDown(() => top.delete(recursive: true));
+        var seen = join(top.path, 'path.txt');
+        String stub(String folder, String name, String script) {
+          File(join(top.path, folder, name))
+            ..parent.createSync(recursive: true)
+            ..writeAsStringSync('#!/bin/sh\n$script\n');
+          return join(top.path, folder);
+        }
+
+        var flutterfireBin = stub(
+          'flutterfire_bin',
+          'flutterfire',
+          'echo "\$PATH" > ${shellArgument(seen)}',
+        );
+        var nodeBin = stub('node_bin', 'node', '');
+        var firebaseBin = stub('firebase_bin', 'firebase', '');
+        for (var bin in [flutterfireBin, nodeBin, firebaseBin]) {
+          await run('chmod -R +x ${shellArgument(bin)}');
+        }
+        shellEnvironment = ShellEnvironment.empty()
+          ..paths.addAll([flutterfireBin, nodeBin, firebaseBin]);
+        addTearDown(() => shellEnvironment = null);
+        var app = Directory(join(top.path, 'app'))..createSync();
+        await FirebaseFlutterProjectBuilder(
+          options: FirebaseFlutterProjectOptions(
+            projectId: 'demo-project',
+            path: app.path,
+          ),
+        ).configure();
+        expect(
+          File(seen).readAsStringSync().trim().split(':').first,
+          firebaseBin,
+        );
+      },
+      skip: Platform.isWindows ? 'posix shell stubs' : false,
+    );
+
     test('flavor', () {
       expect(
         FirebaseFlutterProjectBuilder.flavorFirebaseOptionsFile('dev'),

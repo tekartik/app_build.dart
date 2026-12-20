@@ -1,6 +1,6 @@
 name: tekartik_firebase_build
 description: Firebase build and deploy helpers
-version: 0.2.3
+version: 0.2.4
 publish_to: none
 
 environment:
@@ -37,10 +37,12 @@ dependencies:
   # Holds the firebase project deploy/serve commands and their dev menu.
   # Not tekartik_firebase_tools: nothing here needs the admin sdk, and this
   # package is depended on by flutter apps that only want the deploy commands.
+  # 0.1.10: firebaseCliEnvironment.
   tekartik_firebase_tools_common:
     git:
       url: https://github.com/tekartik/firebase_tools.dart
       path: packages/firebase_tools_common
+    version: ">=0.1.10"
 dev_dependencies:
   test: ">=1.31.0"
 resolution: workspace

@@ -5,32 +5,11 @@ import 'package:path/path.dart';
 import 'package:process_run/shell.dart';
 import 'package:tekartik_common_utils/common_utils_import.dart';
 import 'package:tekartik_deploy/fs_deploy.dart';
+import 'package:tekartik_firebase_tools_common/firebase_project.dart'
+    show firebaseCliEnvironment;
 import 'package:tekartik_flutter_build/app_build.dart'
     show flutterWebDeployLocalEngine;
 import 'package:tekartik_web_publish/web_publish.dart';
-
-/// The environment to run the `firebase` CLI in: [environment] (the
-/// current shell environment by default, left unchanged) with the folder
-/// of the `firebase` executable first in its paths, so that its
-/// `#!/usr/bin/env node` finds the node installed beside it. On a Mac the
-/// nvm default node (18) can come first in the PATH, and firebase-tools 15
-/// refuses it ("incompatible with Node.js v18"); Homebrew's node is next to
-/// `firebase`. The same paths when `firebase` is not found.
-ShellEnvironment firebaseCliEnvironment({ShellEnvironment? environment}) {
-  var cli = ShellEnvironment(environment: environment ?? shellEnvironment);
-  var firebase = whichSync(
-    'firebase',
-    environment: cli,
-    includeParentEnvironment: false,
-  );
-  if (firebase != null) {
-    var folder = dirname(firebase);
-    cli.paths
-      ..remove(folder)
-      ..prepend(folder);
-  }
-  return cli;
-}
 
 /// Default `public` folder of a hosting target, relative to the hosting
 /// directory (the one holding `firebase.json`).

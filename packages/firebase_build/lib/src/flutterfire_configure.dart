@@ -2,6 +2,9 @@ import 'package:path/path.dart';
 import 'package:process_run/shell.dart';
 import 'package:tekartik_common_build/common_app_builder.dart';
 
+import 'package:tekartik_firebase_tools_common/firebase_project.dart'
+    show firebaseCliEnvironment;
+
 /// Identifies a flutter app and the firebase project it is configured
 /// from, used by [FirebaseFlutterProjectBuilder].
 class FirebaseFlutterProjectOptions {
@@ -146,9 +149,13 @@ class FirebaseFlutterProjectBuilder implements CommonAppBuilder {
 
   /// Generates the firebase options of the app from its project:
   /// `flutterfire configure` in the app folder, see [configureCommand] for
-  /// [overwrite] and [yes].
+  /// [overwrite] and [yes]. flutterfire calls the firebase CLI: it runs in
+  /// [firebaseCliEnvironment], with the node beside `firebase`.
   Future<void> configure({bool overwrite = true, bool yes = false}) async {
-    var shell = Shell(workingDirectory: path);
+    var shell = Shell(
+      workingDirectory: path,
+      environment: firebaseCliEnvironment(),
+    );
     await shell.run(configureCommand(overwrite: overwrite, yes: yes));
   }
 }
