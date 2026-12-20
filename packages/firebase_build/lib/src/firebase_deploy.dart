@@ -9,6 +9,29 @@ import 'package:tekartik_flutter_build/app_build.dart'
     show flutterWebDeployLocalEngine;
 import 'package:tekartik_web_publish/web_publish.dart';
 
+/// The environment to run the `firebase` CLI in: [environment] (the
+/// current shell environment by default, left unchanged) with the folder
+/// of the `firebase` executable first in its paths, so that its
+/// `#!/usr/bin/env node` finds the node installed beside it. On a Mac the
+/// nvm default node (18) can come first in the PATH, and firebase-tools 15
+/// refuses it ("incompatible with Node.js v18"); Homebrew's node is next to
+/// `firebase`. The same paths when `firebase` is not found.
+ShellEnvironment firebaseCliEnvironment({ShellEnvironment? environment}) {
+  var cli = ShellEnvironment(environment: environment ?? shellEnvironment);
+  var firebase = whichSync(
+    'firebase',
+    environment: cli,
+    includeParentEnvironment: false,
+  );
+  if (firebase != null) {
+    var folder = dirname(firebase);
+    cli.paths
+      ..remove(folder)
+      ..prepend(folder);
+  }
+  return cli;
+}
+
 /// Default `public` folder of a hosting target, relative to the hosting
 /// directory (the one holding `firebase.json`).
 const firebaseDefaultPublicDir = 'public';
@@ -93,7 +116,7 @@ Future<void> _firebaseWebAppRunHostingCommand(
   var projectId = options.projectId;
   var target = options.target;
 
-  var shell = Shell().pushd(deployDir);
+  var shell = Shell(environment: firebaseCliEnvironment()).pushd(deployDir);
   controller?.shell = shell;
 
   await _firebaseWebAppPrepareHosting(path, options, deployDir: deployDir);
@@ -155,7 +178,7 @@ Future _firebaseWebAppPrepareHosting(
   } catch (_) {}
 
   // Configure hosting for target
-  var shell = Shell().pushd(deployDir);
+  var shell = Shell(environment: firebaseCliEnvironment()).pushd(deployDir);
   await shell.run('firebase --project $projectId target:clear hosting $target');
   await shell.run(
     'firebase --project $projectId target:apply hosting $target $hostingId',

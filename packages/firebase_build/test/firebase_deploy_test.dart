@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:path/path.dart';
+import 'package:process_run/shell.dart';
 import 'package:tekartik_firebase_build/firebase_deploy.dart';
 import 'package:test/test.dart';
 
@@ -33,6 +34,29 @@ void main() {
     publicDir: 'public',
     folder: folder,
   );
+
+  group('firebaseCliEnvironment', () {
+    test('the folder of firebase comes first', () async {
+      // firebase in the second folder of the PATH: the node of the first
+      // one would run it (#!/usr/bin/env node).
+      var first = join(top.path, 'first');
+      var bin = join(top.path, 'bin');
+      write(join('first', 'node'), '');
+      write(join('bin', 'firebase'), '#!/bin/sh\n');
+      await run('chmod +x ${shellArgument(join(bin, 'firebase'))}');
+      var environment = ShellEnvironment.empty()..paths.addAll([first, bin]);
+      var cli = firebaseCliEnvironment(environment: environment);
+      expect(cli.paths, [bin, first]);
+      // The environment given is left as it was.
+      expect(environment.paths, [first, bin]);
+    });
+
+    test('without firebase, the same paths', () {
+      var first = join(top.path, 'first');
+      var environment = ShellEnvironment.empty()..paths.add(first);
+      expect(firebaseCliEnvironment(environment: environment).paths, [first]);
+    });
+  });
 
   test('firebaseWebAppBuildToDeploy deploys the engine a build serves, '
       'left out by its deploy.yaml', () async {
