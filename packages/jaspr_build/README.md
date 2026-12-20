@@ -15,7 +15,9 @@ What a build does, on top of `jaspr build`:
   and a target marker checked before any deploy;
 - moves `/404` to `404.html` (and `/<lang>/404` to `i18n/<lang>/404.html`);
 - removes the build_runner leftovers (`packages/`, `.dart_tool/`,
-  `.build.manifest`) and adds the trailing slashes to the sitemap urls;
+  `.build.manifest`) but the files of other packages the site uses
+  (`JasprSite(packageAssets:)`, the festenao_jaspr fonts) and adds the
+  trailing slashes to the sitemap urls;
 - for a site in several languages, copies each page of the other languages
   to `i18n/<lang>/` at the path of its default language version (found
   through its `hreflang` link), so that Firebase Hosting i18n rewrites serve

@@ -16,7 +16,9 @@ const jasprSiteTargetFileName = '.jaspr_site_target';
 /// Firebase Hosting i18n rewrites (`"i18n": {"root": "/i18n"}`).
 const jasprSiteI18nFolder = 'i18n';
 
-/// The leftovers of `jaspr build` (build_runner) that no page uses.
+/// The leftovers of `jaspr build` (build_runner) that no page uses; in
+/// `packages/`, but the package assets a site keeps
+/// (`jasprBuildRemoveLeftovers(packageAssets:)`).
 const jasprBuildLeftovers = ['packages', '.dart_tool', '.build.manifest'];
 
 /// Writes the target marker of the build in [buildPath].
@@ -87,9 +89,32 @@ Future<void> jasprBuildMove404(
 }
 
 /// Deletes the build_runner leftovers ([jasprBuildLeftovers]).
-Future<void> jasprBuildRemoveLeftovers(String buildPath) async {
+///
+/// [packageAssets]: the files of `packages/` the pages use, kept: `jaspr
+/// build` writes the `lib/` of every package there (Dart sources included),
+/// so a file of a package's `lib/` is served at
+/// `packages/<package>/<path>`, by `jaspr serve` too. Each entry is a path
+/// relative to the build, `/` separated: a folder ending with `/`
+/// (`packages/festenao_jaspr/fonts/`, everything below it) or a file. The
+/// rest of `packages/` is deleted, and the folders left empty; none kept by
+/// default.
+///
+/// Returns the files kept, relative to [buildPath] (`/` separated), sorted.
+Future<List<String>> jasprBuildRemoveLeftovers(
+  String buildPath, {
+  List<String> packageAssets = const [],
+}) async {
+  var kept = <String>[];
   for (var leftover in jasprBuildLeftovers) {
     var path = join(buildPath, leftover);
+    if (leftover == 'packages' && packageAssets.isNotEmpty) {
+      if (FileSystemEntity.isDirectorySync(path)) {
+        kept.addAll(
+          await _prunePackages(buildPath, Directory(path), packageAssets),
+        );
+      }
+      continue;
+    }
     switch (FileSystemEntity.typeSync(path)) {
       case FileSystemEntityType.directory:
         await Directory(path).delete(recursive: true);
@@ -98,6 +123,44 @@ Future<void> jasprBuildRemoveLeftovers(String buildPath) async {
       default:
     }
   }
+  return kept..sort();
+}
+
+/// Deletes the files of [packages] that are not [assets], then the folders
+/// left empty, [packages] included. Returns the files kept.
+Future<List<String>> _prunePackages(
+  String buildPath,
+  Directory packages,
+  List<String> assets,
+) async {
+  bool isAsset(String path) => assets.any(
+    (asset) => asset.endsWith('/') ? path.startsWith(asset) : path == asset,
+  );
+  var kept = <String>[];
+  await for (var entity in packages.list(recursive: true, followLinks: false)) {
+    if (entity is Directory) {
+      continue;
+    }
+    var path = posix.joinAll(split(relative(entity.path, from: buildPath)));
+    if (entity is File && isAsset(path)) {
+      kept.add(path);
+    } else {
+      await entity.delete();
+    }
+  }
+  // The folders left empty, deepest first.
+  var folders =
+      packages
+          .listSync(recursive: true, followLinks: false)
+          .whereType<Directory>()
+          .toList()
+        ..sort((a, b) => b.path.length.compareTo(a.path.length));
+  for (var folder in [...folders, packages]) {
+    if (folder.listSync().isEmpty) {
+      await folder.delete();
+    }
+  }
+  return kept;
 }
 
 /// Adds the trailing slash to the `<loc>`s of `sitemap.xml` that have none:

@@ -49,6 +49,10 @@ final _commonHeaders = [
     'headers': [_cache('public, max-age=31536000, immutable')],
   },
   {
+    'source': '/packages/*/fonts/**',
+    'headers': [_cache('public, max-age=31536000, immutable')],
+  },
+  {
     'source': '**/*.@(webp|png|svg|ico)',
     'headers': [_cache('public, max-age=86400')],
   },

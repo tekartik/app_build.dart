@@ -133,7 +133,19 @@ Future<void> main() async {
   in `JasprSiteHosting(headers: [...], redirects: [...])`, written as in
   `firebase.json`. They are added to every target.
 * Common rules: 5 minutes cache on pages and scripts, a year (immutable) on
-  `/fonts/`, a day on images.
+  `/fonts/` and `/packages/*/fonts/`, a day on images.
+
+### Files of other packages
+
+* `jaspr build` writes the `lib/` of every package under
+  `build/jaspr/packages/<package>/` (Dart sources included) and `jaspr
+  serve` serves it there: a file shared by several sites (the Poppins fonts
+  of festenao_jaspr) lives once in its package, never copied in each
+  site's `web/`.
+* The build deletes `packages/` but the `JasprSite.packageAssets`: a folder
+  ending with `/` (`packages/festenao_jaspr/fonts/`, festenao_jaspr
+  `festenaoJasprFontsFolder`) or a file. A page linking a file that was
+  not kept fails the check (internal links).
 
 ## Examples
 

@@ -1,3 +1,14 @@
+## 0.1.8
+
+- `JasprSite(packageAssets:)` and `jasprBuildRemoveLeftovers(packageAssets:)`:
+  the files of other packages the pages use (`packages/<package>/...`, a
+  folder ending with `/` or a file) are kept in the build, the rest of
+  `packages/` is deleted as before (the festenao_jaspr fonts, served once
+  from their package instead of a copy in each site). It returns the files
+  kept. Opt-in, the default is unchanged.
+- `firebase.json`: a year of cache (immutable) on `/packages/*/fonts/**`,
+  as on `/fonts/**`.
+
 ## 0.1.7
 
 - `jaspr_screenshot.dart` exports the image captures of

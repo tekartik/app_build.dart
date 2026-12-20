@@ -51,6 +51,13 @@ class JasprSite implements CommonAppBuilder {
   /// The site's own Hosting headers and redirects.
   final JasprSiteHosting hosting;
 
+  /// The files of other packages the pages use, kept in the build: paths of
+  /// `packages/<package>/` (a file of the package's `lib/`), a folder ending
+  /// with `/` (`packages/festenao_jaspr/fonts/`, festenao_jaspr
+  /// `festenaoJasprFontsFolder`). The rest of `packages/` is deleted
+  /// ([jasprBuildRemoveLeftovers]).
+  final List<String> packageAssets;
+
   /// A site.
   const JasprSite({
     required this.path,
@@ -61,6 +68,7 @@ class JasprSite implements CommonAppBuilder {
     this.sitemapExclude = const [],
     this.monolingualPaths = const [],
     this.hosting = const JasprSiteHosting(),
+    this.packageAssets = const [],
   });
 
   /// The site package, absolute.
@@ -133,9 +141,9 @@ class JasprSite implements CommonAppBuilder {
 
   /// What `jaspr build` leaves to do, on the build of [flavor]: the target
   /// marker, robots.txt, the 404 pages moved where Hosting serves them, the
-  /// build_runner leftovers deleted, the sitemap trailing slashes and the
-  /// i18n copies of every language (the default one included, see
-  /// [jasprBuildI18nDefaultCopies]).
+  /// build_runner leftovers deleted (but the [packageAssets]), the sitemap
+  /// trailing slashes and the i18n copies of every language (the default
+  /// one included, see [jasprBuildI18nDefaultCopies]).
   Future<void> postBuild(JasprSiteFlavor flavor) async {
     await jasprBuildWriteTargetMarker(buildPath, flavor.target);
     await jasprBuildWriteRobots(
@@ -144,7 +152,7 @@ class JasprSite implements CommonAppBuilder {
       noIndex: flavor.noIndex,
     );
     await jasprBuildMove404(buildPath, otherLanguages: otherLanguages);
-    await jasprBuildRemoveLeftovers(buildPath);
+    await jasprBuildRemoveLeftovers(buildPath, packageAssets: packageAssets);
     await jasprBuildSitemapTrailingSlash(buildPath);
     if (otherLanguages.isNotEmpty) {
       for (var language in otherLanguages) {

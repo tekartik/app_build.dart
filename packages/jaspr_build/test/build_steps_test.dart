@@ -77,6 +77,61 @@ void main() {
     expect(site.exists('index.html'), isTrue);
   });
 
+  test('package assets kept', () async {
+    site.file('packages/jaspr/a.js', '');
+    site.file('packages/festenao_jaspr/festenao_jaspr.dart', '');
+    site.file('packages/festenao_jaspr/fonts/poppins/a.woff2', 'a');
+    site.file('packages/festenao_jaspr/fonts/poppins/OFL.txt', 'ofl');
+    site.file('packages/other/logo.svg', '<svg/>');
+    site.file('packages/other/other.dart', '');
+    site.file('.dart_tool/x', '');
+    site.file('.build.manifest', '');
+    site.page('index.html');
+    var kept = await jasprBuildRemoveLeftovers(
+      site.path,
+      packageAssets: [
+        'packages/festenao_jaspr/fonts/',
+        'packages/other/logo.svg',
+      ],
+    );
+    expect(kept, [
+      'packages/festenao_jaspr/fonts/poppins/OFL.txt',
+      'packages/festenao_jaspr/fonts/poppins/a.woff2',
+      'packages/other/logo.svg',
+    ]);
+    for (var path in kept) {
+      expect(site.exists(path), isTrue, reason: path);
+    }
+    for (var path in [
+      'packages/jaspr',
+      'packages/festenao_jaspr/festenao_jaspr.dart',
+      'packages/other/other.dart',
+      '.dart_tool',
+      '.build.manifest',
+    ]) {
+      expect(site.exists(path), isFalse, reason: path);
+    }
+    expect(site.exists('index.html'), isTrue);
+  });
+
+  test('package assets, none built', () async {
+    site.file('packages/jaspr/a.js', '');
+    var kept = await jasprBuildRemoveLeftovers(
+      site.path,
+      packageAssets: ['packages/festenao_jaspr/fonts/'],
+    );
+    expect(kept, isEmpty);
+    expect(site.exists('packages'), isFalse, reason: 'left empty');
+    // No packages folder at all.
+    expect(
+      await jasprBuildRemoveLeftovers(
+        site.path,
+        packageAssets: ['packages/festenao_jaspr/fonts/'],
+      ),
+      isEmpty,
+    );
+  });
+
   test('sitemap trailing slashes', () async {
     site.sitemap(['$_url/', '$_url/faq', '$_url/fr/faq/']);
     await jasprBuildSitemapTrailingSlash(site.path);

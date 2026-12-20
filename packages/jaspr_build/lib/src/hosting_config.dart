@@ -20,9 +20,10 @@ const _noIndexValue = 'noindex, nofollow';
 /// - `X-Robots-Tag: noindex, nofollow` on every file exactly when the flavor
 ///   is [JasprSiteFlavor.noIndex];
 /// - 5 minutes of cache for the pages and the scripts, a year for `/fonts/`
-///   (immutable), a day for the images; with [i18n] the browsers revalidate
-///   the pages each time (`max-age=0`), the CDN keeps them 5 minutes
-///   (`s-maxage=300`);
+///   and the fonts of a package (`/packages/<package>/fonts/`, see
+///   `JasprSite.packageAssets`; immutable), a day for the images; with
+///   [i18n] the browsers revalidate the pages each time (`max-age=0`), the
+///   CDN keeps them 5 minutes (`s-maxage=300`);
 /// - with [i18n], the `i18n` root of the Hosting language rewrites, its
 ///   folder kept out of search engines when reached directly;
 /// - then the site's own [hosting] headers and redirects.
@@ -68,6 +69,10 @@ Map<String, Object?> jasprSiteFirebaseJson(
           },
           {
             'source': '/fonts/**',
+            'headers': [_cache('public, max-age=31536000, immutable')],
+          },
+          {
+            'source': '/packages/*/fonts/**',
             'headers': [_cache('public, max-age=31536000, immutable')],
           },
           {
