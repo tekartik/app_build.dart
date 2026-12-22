@@ -6,6 +6,9 @@ import 'package:tekartik_flutter_build/desktop_publish.dart';
 /// desktop release publishes from [folder] (`build/desktop_release` by
 /// default), see [flutterDesktopPublishFiles].
 ///
+/// Only the ones of the version of the app (its `pubspec.yaml`, above
+/// [folder]): the folder keeps the packages of the releases made before.
+///
 /// It publishes nothing yet: it lists them (name, key, size, SHA-256), and
 /// in the summary of a GitHub Actions run (`GITHUB_STEP_SUMMARY`) when
 /// there is one. Exit code 1 when the folder holds none.
@@ -16,8 +19,12 @@ Future<void> main(List<String> arguments) async {
     exitCode = 1;
     return;
   }
-  var files = await flutterDesktopPublishFiles(dir);
-  stdout.writeln('${files.length} files to publish from $dir (not published):');
+  var version = flutterDesktopPublishVersionOf(dir);
+  var files = await flutterDesktopPublishFiles(dir, version: version);
+  stdout.writeln(
+    '${files.length} files to publish from $dir (not published)'
+    '${version == null ? '' : ', version $version'}:',
+  );
   for (var file in files) {
     stdout.writeln('  $file');
   }

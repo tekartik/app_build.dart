@@ -374,6 +374,10 @@ String _linuxDesktopExec(String executable) {
 /// else `rsvg-convert` or `inkscape` when one is installed, and a build
 /// must need none of them.
 ///
+/// The drawing is made in a folder next to [iconPath], deleted after: an
+/// inkscape installed as a snap sees neither the `/tmp` of the host nor what
+/// is outside the home folder.
+///
 /// Returns [iconPath]. Throws a [StateError] when the drawing does not
 /// exist, when the host has no program to draw it or when that program
 /// fails (a file that is no svg).
@@ -388,10 +392,13 @@ Future<String> flutterAppIconFromSvg({
   if (!File(svgPath).existsSync()) {
     throw StateError('No drawing of the app icon: $svgPath');
   }
-  var work = await Directory.systemTemp.createTemp('app_icon');
+  var iconDir = Directory(dirname(absolute(iconPath)));
+  await iconDir.create(recursive: true);
+  var work = await iconDir.createTemp('app_icon_tmp');
   try {
     var png = join(work.path, 'app_icon.png');
-    var drawer = await _drawSvg(svgPath, png, size);
+    // Absolute: a snap may run in another folder.
+    var drawer = await _drawSvg(normalize(absolute(svgPath)), png, size);
     var image = img.decodePng(await File(png).readAsBytes());
     if (image == null) {
       throw StateError('$drawer made no image of $svgPath');
@@ -399,7 +406,6 @@ Future<String> flutterAppIconFromSvg({
     var bytes = img.encodeWebP(image);
     var file = File(iconPath);
     if (!file.existsSync() || !_sameBytes(await file.readAsBytes(), bytes)) {
-      await file.parent.create(recursive: true);
       await file.writeAsBytes(bytes, flush: true);
     }
     return iconPath;
@@ -445,7 +451,8 @@ Future<String> _drawSvg(String svgPath, String pngPath, int size) async {
     ],
   };
   for (var MapEntry(key: executable, value: arguments) in commands.entries) {
-    if (whichSync(executable) == null) {
+    var found = whichSync(executable);
+    if (found == null) {
       continue;
     }
     var result = await Shell(
@@ -453,9 +460,13 @@ Future<String> _drawSvg(String svgPath, String pngPath, int size) async {
       throwOnError: false,
     ).runExecutableArguments(executable, arguments);
     if (result.exitCode != 0 || !File(pngPath).existsSync()) {
+      var snapHint = split(found).contains('snap')
+          ? '\n$found is a snap: it reads and writes in the home folder only, '
+                'not in /tmp'
+          : '';
       throw StateError(
         '$executable could not draw $svgPath (exit code ${result.exitCode}): '
-        '${result.errText.trim()}',
+        '${result.errText.trim()}$snapHint',
       );
     }
     return executable;

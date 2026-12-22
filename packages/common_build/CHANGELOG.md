@@ -3,6 +3,14 @@
 - `writeSvgWebIcons`: the png icons of a web app (install, maskable, iOS
   home screen, favicon) drawn from its svg logo in headless Chrome; skill
   `tekartik-common-build-web-icons`.
+- `webRun`: a work folder per run, deleted at the end. Two runs at once of
+  scripts with the same name shared one: the other script could be the one
+  run, or its compilation fail.
+- `PageScreenshotter.capture` and the site and Flutter web screenshots: a url
+  with a fragment is loaded again for each view (it waited for a load event
+  that never came), and a site that does not answer throws a `CdpException`
+  (the error page of Chrome was the picture).
+- `StaticSiteServer`: a path that is not utf-8 (`/%FF`) answers 404, not 500.
 
 ## 1.1.0
 

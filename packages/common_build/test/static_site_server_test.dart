@@ -55,6 +55,8 @@ void main() {
       '/..%5Csecret.txt',
       // Not a valid percent encoding.
       '/%zz',
+      // Not utf-8.
+      '/%FF',
     ]) {
       expect(staticSiteFileOfPath(root, path), isNull, reason: path);
     }
@@ -79,6 +81,7 @@ void main() {
       expect(await get('/faq/'), (200, 'faq', 'text/html'));
       expect(await get('/app.wasm'), (200, 'wasm', 'application/wasm'));
       expect(await get('/missing'), (404, 'not found', 'text/html'));
+      expect(await get('/%FF'), (404, 'not found', 'text/html'));
       for (var path in ['/..%2Fsecret.txt', '/sub%2F..%2F..%2Fsecret.txt']) {
         var (status, body, _) = await get(path);
         expect(body, isNot(contains('SECRET')), reason: path);

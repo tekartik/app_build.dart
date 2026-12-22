@@ -1,6 +1,9 @@
 @TestOn('vm')
 library;
 
+import 'dart:io';
+
+import 'package:path/path.dart';
 import 'package:tekartik_common_build/web_run.dart';
 import 'package:test/test.dart';
 
@@ -47,6 +50,40 @@ void main() {
       });
     }, timeout: const Timeout(Duration(minutes: 2)));
   }
+
+  test('runs at once, of scripts with the same name', () async {
+    var runs = Directory(
+      join('.dart_tool', 'tekartik_common_build', 'web_run'),
+    );
+    Set<String> folders() => runs.existsSync()
+        ? {for (var entry in runs.listSync()) entry.path}
+        : const {};
+    var before = folders();
+    Future<List<String>> run(String script, String arg) async {
+      var out = <String>[];
+      await webRun(
+        script,
+        args: [arg],
+        chromeArguments: ['--mute-audio'],
+        timeout: const Duration(seconds: 60),
+        onOut: out.add,
+      );
+      return out;
+    }
+
+    expect(
+      await Future.wait([
+        run('test/web_run/ok_main.dart', '1'),
+        run('test/web_run/other/ok_main.dart', '2'),
+      ]),
+      [
+        ['hello 1', 'done'],
+        ['other 2'],
+      ],
+    );
+    // Nothing left behind.
+    expect(folders().difference(before), isEmpty);
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('an error escaping main', () async {
     await expectLater(

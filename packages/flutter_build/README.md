@@ -290,7 +290,8 @@ build did: Gatekeeper asks before the first run of what was downloaded.
 
 `dart run tekartik_flutter_build:desktop_publish [folder]` lists the files
 a desktop release publishes from a folder (`build/desktop_release` by
-default; `flutterDesktopPublishFiles` of `desktop_publish.dart`): its
+default; `flutterDesktopPublishFiles` of `desktop_publish.dart`), the ones of
+the version of the app (its `pubspec.yaml`), not of a release made before: its
 packages and installers, not its folders nor installer scripts, each with
 its key (`flutterDesktopPublishKeyOf`: `setup.exe`, `zip`, `tar.gz`, `deb`,
 `dmg`..., whatever the version in its name), size and SHA-256; in the

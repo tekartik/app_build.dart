@@ -143,6 +143,9 @@ String? staticSiteFileOfPath(String root, String path) {
       decoded = Uri.decodeComponent(segment);
     } on ArgumentError {
       return null;
+    } on FormatException {
+      // Percent encoded bytes that are not utf-8 (`%FF`).
+      return null;
     }
     if (decoded == '..' || decoded.contains('/') || decoded.contains(r'\')) {
       return null;

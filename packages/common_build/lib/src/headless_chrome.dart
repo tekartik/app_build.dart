@@ -213,6 +213,63 @@ class HeadlessChrome {
   Future<void> close() => _chrome.close();
 }
 
+/// Opens [url] in [page] (`Page.enable` called) and waits for its load,
+/// [timeout] at most (internal to the screenshotters).
+///
+/// Always a new load: a [url] differing from the current one by its fragment
+/// only, or the same one with a fragment, would be a navigation within the
+/// document, without a load event; it is opened from an empty page.
+///
+/// Throws a [CdpException] when the page cannot be opened (its server not
+/// reached): Chrome would show its error page.
+Future<void> cdpNavigateAndLoad(
+  CdpSession page,
+  Uri url, {
+  required Duration timeout,
+}) async {
+  if (!await _navigateAndLoad(page, '$url', timeout)) {
+    await _navigateAndLoad(page, 'about:blank', timeout);
+    await _navigateAndLoad(page, '$url', timeout);
+  }
+}
+
+/// False when Chrome stayed in the document it shows.
+Future<bool> _navigateAndLoad(
+  CdpSession page,
+  String url,
+  Duration timeout,
+) async {
+  var loaded = Completer<void>();
+  // Not awaited when the navigation fails.
+  loaded.future.ignore();
+  var subscription = page.events.listen(
+    (event) {
+      if (event.method == 'Page.loadEventFired' && !loaded.isCompleted) {
+        loaded.complete();
+      }
+    },
+    onDone: () {
+      if (!loaded.isCompleted) {
+        loaded.completeError(CdpException('connection closed ($url)'));
+      }
+    },
+  );
+  try {
+    var result = await page.call('Page.navigate', {'url': url});
+    if (result['errorText'] case String error when error.isNotEmpty) {
+      throw CdpException('$url: $error');
+    }
+    // Omitted by a navigation within the document.
+    if (result['loaderId'] == null) {
+      return false;
+    }
+    await loaded.future.timeout(timeout);
+    return true;
+  } finally {
+    await subscription.cancel();
+  }
+}
+
 /// Captures pages in one Chrome tab.
 class PageScreenshotter {
   /// The tab.
@@ -228,6 +285,9 @@ class PageScreenshotter {
 
   /// A png of [url] in [view]: the whole page when [fullPage], the window
   /// otherwise, or its top [clipHeight] css pixels when given.
+  ///
+  /// Throws a [CdpException] when [url] cannot be opened (its server not
+  /// reached).
   ///
   /// After the load and the fonts, [script] runs in the page (awaited when
   /// it returns a promise) and its images are decoded, then the capture
@@ -259,11 +319,7 @@ class PageScreenshotter {
         {'name': 'prefers-color-scheme', 'value': view.dark ? 'dark' : 'light'},
       ],
     });
-    var loaded = page.events.firstWhere(
-      (event) => event.method == 'Page.loadEventFired',
-    );
-    await page.call('Page.navigate', {'url': url.toString()});
-    await loaded.timeout(const Duration(seconds: 60));
+    await cdpNavigateAndLoad(page, url, timeout: const Duration(seconds: 60));
     await page.evaluate(
       'document.fonts.ready.then(() => true)',
       awaitPromise: true,

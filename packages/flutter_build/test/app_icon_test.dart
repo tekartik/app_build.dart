@@ -579,6 +579,15 @@ void main() {
         'viewBox="0 0 16 16"><rect width="16" height="8" fill="#ff0000"/>'
         '</svg>';
 
+    setUp(() async {
+      // In the package, not in /tmp: an inkscape installed as a snap only
+      // sees the home folder.
+      await app.delete(recursive: true);
+      var parent = Directory(absolute('build', 'app_icon_test'));
+      await parent.create(recursive: true);
+      app = await parent.createTemp('app');
+    });
+
     // What draws an svg on this host.
     var drawer = Platform.isMacOS
         ? 'sips'
@@ -601,6 +610,13 @@ void main() {
       expect(_rgba(image, 32, 56)[3], 0);
       // The image the icons of the app are then made of.
       expect(findFlutterAppIconPath(app.path), path);
+      // Nothing left of the drawing, made next to it.
+      expect(
+        Directory(
+          join(app.path, 'img'),
+        ).listSync().map((e) => basename(e.path)),
+        unorderedEquals(['app_icon.svg', 'app_icon.webp']),
+      );
     }, skip: noDrawer);
 
     test('1024 pixels wide unless told', () async {

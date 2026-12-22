@@ -58,23 +58,27 @@ class FlutterRunMachine {
   String get vmServiceUri =>
       _vmServiceUri ?? (throw StateError('No VM service uri'));
 
-  /// Launches the app and waits until it is started (first build included).
+  /// Launches the app and waits until it is started (first build included),
+  /// for [timeout] at most.
+  ///
+  /// When it does not start (a [TimeoutException], a [StateError] when
+  /// `flutter run` exits), the app and `flutter run` are stopped before this
+  /// throws.
   static Future<FlutterRunMachine> start({
     required String appDir,
     required String deviceId,
     List<String> arguments = const [],
     bool verbose = false,
     Duration timeout = const Duration(minutes: 15),
-  }) async {
-    var run = FlutterRunMachine._(
-      appDir: appDir,
-      deviceId: deviceId,
-      arguments: arguments,
-      verbose: verbose,
-    );
-    await run._start(timeout);
-    return run;
-  }
+  }) => startFlutterRunMachine(
+    executable: flutterExecutablePath ?? 'flutter',
+    executableArguments: ['run', '--machine', '-d', deviceId, ...arguments],
+    appDir: appDir,
+    deviceId: deviceId,
+    arguments: arguments,
+    verbose: verbose,
+    timeout: timeout,
+  );
 
   void _log(String message) {
     if (verbose) {
@@ -82,10 +86,13 @@ class FlutterRunMachine {
     }
   }
 
-  Future<void> _start(Duration timeout) async {
-    var flutter = flutterExecutablePath ?? 'flutter';
-    var args = ['run', '--machine', '-d', deviceId, ...arguments];
-    _log('${shellArgument(flutter)} ${shellArguments(args)}');
+  Future<void> _start(
+    String executable,
+    List<String> executableArguments, {
+    required Duration timeout,
+    required Duration debugPortTimeout,
+  }) async {
+    _log('${shellArgument(executable)} ${shellArguments(executableArguments)}');
     var started = Completer<Process>();
     var output = ShellLinesController(encoding: utf8);
     var errors = ShellLinesController(encoding: utf8);
@@ -99,7 +106,11 @@ class FlutterRunMachine {
             verbose: false,
             throwOnError: false,
           )
-          .runExecutableArguments(flutter, args, onProcess: started.complete)
+          .runExecutableArguments(
+            executable,
+            executableArguments,
+            onProcess: started.complete,
+          )
           .then<void>(
             (_) {},
             onError: (Object error, StackTrace stackTrace) {
@@ -118,13 +129,17 @@ class FlutterRunMachine {
     _process = await started.future;
     output.stream.listen(_onLine);
     errors.stream.listen((line) => _log('stderr: $line'));
+    // Not waited for yet when the process exits before the app is started.
+    _debugPort.future.ignore();
     unawaited(
       _process.exitCode.then((code) {
         _exited.complete(code);
-        if (!_started.isCompleted) {
-          _started.completeError(
-            StateError('flutter run exited ($code) before the app started'),
-          );
+        for (var completer in [_started, _debugPort]) {
+          if (!completer.isCompleted) {
+            completer.completeError(
+              StateError('flutter run exited ($code) before the app started'),
+            );
+          }
         }
         for (var completer in _pending.values) {
           completer.completeError(StateError('flutter run exited ($code)'));
@@ -132,9 +147,39 @@ class FlutterRunMachine {
         _pending.clear();
       }),
     );
-    await _started.future.timeout(timeout);
-    // On the web the debug port event comes after app.started.
-    await _debugPort.future.timeout(const Duration(minutes: 1));
+    try {
+      await _started.future.timeout(timeout);
+      // On the web the debug port event comes after app.started.
+      await _debugPort.future.timeout(debugPortTimeout);
+    } catch (_) {
+      // The caller gets no object to stop them with.
+      await _abort();
+      rethrow;
+    }
+  }
+
+  /// Stops an app that did not start: asked to stop when it is known
+  /// (installed on its device, maybe running), `flutter run` and what it
+  /// started (a build) killed when still there.
+  Future<void> _abort() async {
+    if (_exited.isCompleted) {
+      return;
+    }
+    if (_appId != null) {
+      try {
+        await _requestStop(const Duration(seconds: 10));
+        await _exited.future.timeout(const Duration(seconds: 10));
+      } catch (e) {
+        _log('stop: $e');
+      }
+    }
+    if (!_exited.isCompleted) {
+      await ShellProcesses.kill([_process.pid], tree: true);
+      await _exited.future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => -1,
+      );
+    }
   }
 
   void _onLine(String line) {
@@ -216,15 +261,16 @@ class FlutterRunMachine {
     }
   }
 
+  Future<void> _requestStop(Duration timeout) =>
+      _request('app.stop', {'appId': _appId}).timeout(timeout);
+
   /// Stops the app and `flutter run`.
   Future<void> stop() async {
     if (_exited.isCompleted) {
       return;
     }
     try {
-      await _request('app.stop', {
-        'appId': _appId,
-      }).timeout(const Duration(seconds: 30));
+      await _requestStop(const Duration(seconds: 30));
     } catch (e) {
       _log('stop: $e');
     }
@@ -235,4 +281,32 @@ class FlutterRunMachine {
       await _exited.future;
     }
   }
+}
+
+/// [FlutterRunMachine.start] on the command [executable] with
+/// [executableArguments], one speaking the `flutter run --machine` protocol:
+/// for the tests, not exported by the package.
+Future<FlutterRunMachine> startFlutterRunMachine({
+  required String executable,
+  required List<String> executableArguments,
+  required String appDir,
+  required String deviceId,
+  List<String> arguments = const [],
+  bool verbose = false,
+  Duration timeout = const Duration(minutes: 15),
+  Duration debugPortTimeout = const Duration(minutes: 1),
+}) async {
+  var run = FlutterRunMachine._(
+    appDir: appDir,
+    deviceId: deviceId,
+    arguments: arguments,
+    verbose: verbose,
+  );
+  await run._start(
+    executable,
+    executableArguments,
+    timeout: timeout,
+    debugPortTimeout: debugPortTimeout,
+  );
+  return run;
 }

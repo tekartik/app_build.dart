@@ -47,7 +47,8 @@ class FlutterWebScreenshotter {
   /// Real time, not virtual time: after the load, waits for the
   /// `flutter-view` and [ready] (a JavaScript expression,
   /// [flutterWebSplashHidden] by default), then [settle] (the first frames,
-  /// the fonts, the transitions), [timeout] at most.
+  /// the fonts, the transitions), [timeout] at most. Throws a [CdpException]
+  /// when [url] cannot be opened (its server not reached).
   Future<Uint8List> capture(
     Uri url,
     ScreenshotView view, {
@@ -76,11 +77,7 @@ class FlutterWebScreenshotter {
       });
       _lang = lang;
     }
-    var loaded = page.events.firstWhere(
-      (event) => event.method == 'Page.loadEventFired',
-    );
-    await page.call('Page.navigate', {'url': url.toString()});
-    await loaded.timeout(timeout);
+    await cdpNavigateAndLoad(page, url, timeout: timeout);
     var end = DateTime.now().add(timeout);
     var expression = "!!document.querySelector('flutter-view') && ($ready)";
     while (await page.evaluate(expression) != true) {

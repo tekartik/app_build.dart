@@ -57,7 +57,8 @@ const _endMarkerTimeout = Duration(seconds: 5);
 /// sync or async) of a package with its dependencies fetched (its
 /// `.dart_tool/package_config.json`, or its workspace's). A generated
 /// entry point imports it, runs its `main` with [args] and reports its end;
-/// it is compiled by [compiler] in `.dart_tool/tekartik_common_build/web_run`
+/// it is compiled by [compiler] in a folder of its own (several runs can go
+/// at once), deleted at the end, in `.dart_tool/tekartik_common_build/web_run`
 /// of the package, served with an `index.html` on a free local port and
 /// opened in Chrome ([findChromeExecutable]; not found: a [WebRunException]
 /// before anything is built) with [chromeArguments] added
@@ -84,8 +85,6 @@ Future<void> webRun(
   void Function(String line)? onErr,
   void Function(String step)? onStep,
 }) async {
-  onOut ??= stdout.writeln;
-  onErr ??= stderr.writeln;
   var file = File(p.normalize(p.absolute(script)));
   if (!file.existsSync()) {
     throw WebRunException('$script not found');
@@ -112,19 +111,56 @@ Future<void> webRun(
   }
   var project = _projectOf(file);
   var packageConfig = _findPackageConfigFile(project);
-  var work = Directory(
-    p.join(
-      project,
-      '.dart_tool',
-      'tekartik_common_build',
-      'web_run',
-      '${p.basenameWithoutExtension(file.path)}_${compiler.name}',
-    ),
+  var runs = Directory(
+    p.join(project, '.dart_tool', 'tekartik_common_build', 'web_run'),
   );
-  if (work.existsSync()) {
-    await work.delete(recursive: true);
+  await runs.create(recursive: true);
+  // A folder per run: another one, of this script or of one with the same
+  // name in another folder, may be going on.
+  var work = await runs.createTemp(
+    '${p.basenameWithoutExtension(file.path)}_${compiler.name}_',
+  );
+  try {
+    await _compileAndRun(
+      file,
+      work: work,
+      project: project,
+      packageConfig: packageConfig,
+      executable: executable,
+      compiler: compiler,
+      args: args,
+      chromeArguments: chromeArguments,
+      files: files,
+      timeout: timeout,
+      onOut: onOut ?? stdout.writeln,
+      onErr: onErr ?? stderr.writeln,
+      onStep: onStep,
+    );
+  } finally {
+    try {
+      await work.delete(recursive: true);
+    } on FileSystemException {
+      // A file still held (Windows): never hides how the run ended.
+    }
   }
-  await work.create(recursive: true);
+}
+
+/// Compiles [file] in [work], an empty folder, and runs it, see [webRun].
+Future<void> _compileAndRun(
+  File file, {
+  required Directory work,
+  required String project,
+  required File packageConfig,
+  required String executable,
+  required WebRunCompiler compiler,
+  required List<String> args,
+  required List<String> chromeArguments,
+  required Map<String, String> files,
+  required Duration timeout,
+  required void Function(String line) onOut,
+  required void Function(String line) onErr,
+  required void Function(String step)? onStep,
+}) async {
   var entry = File(p.join(work.path, 'main.dart'));
   await entry.writeAsString(_entrySource(_importUri(file, project)));
   onStep?.call('compiling ${p.relative(file.path)} (${compiler.name})');
@@ -166,14 +202,14 @@ Future<void> webRun(
             }
           } else {
             var type = event.params['type'];
-            (type == 'error' || type == 'warning' ? onErr : onOut)!(line);
+            (type == 'error' || type == 'warning' ? onErr : onOut)(line);
           }
         case 'Runtime.exceptionThrown':
           var details = event.params['exceptionDetails'] as Map?;
           var exception = details?['exception'] as Map?;
           var text =
               exception?['description'] ?? details?['text'] ?? 'exception';
-          onErr!('$text');
+          onErr('$text');
           if (!failed.isCompleted) {
             failed.complete('uncaught: $text');
           }

@@ -10,5 +10,7 @@ export 'src/desktop_publish.dart'
         FlutterDesktopPublishFile,
         flutterDesktopPublishExtensions,
         flutterDesktopPublishFiles,
+        flutterDesktopPublishIsOfVersion,
         flutterDesktopPublishKeyOf,
-        flutterDesktopPublishMarkdown;
+        flutterDesktopPublishMarkdown,
+        flutterDesktopPublishVersionOf;
