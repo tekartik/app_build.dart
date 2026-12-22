@@ -93,6 +93,16 @@ void main() {
     }
   }, timeout: const Timeout(Duration(seconds: 30)));
 
+  test('StaticSiteServer on a fixed port', () async {
+    // A port free a moment ago.
+    var free = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    var port = free.port;
+    await free.close();
+    var server = await StaticSiteServer.start(root, port: port);
+    expect(server.uri.port, port);
+    await server.close();
+  });
+
   test('StaticSiteServer pages', () async {
     var server = await StaticSiteServer.start(
       root,

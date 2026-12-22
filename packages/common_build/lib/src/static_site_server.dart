@@ -36,14 +36,16 @@ class StaticSiteServer {
   });
 
   /// Starts serving [root] and [mounts], as a single page app when [spa],
-  /// [pages] first.
+  /// [pages] first; on [port], a free one when 0 (a fixed port keeps the
+  /// origin, so what a page stored in the browser, from a run to the next).
   static Future<StaticSiteServer> start(
     String root, {
     Map<String, String> mounts = const {},
     bool spa = false,
     StaticSitePages? pages,
+    int port = 0,
   }) async {
-    var server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
     var siteServer = StaticSiteServer._(
       server,
       {
