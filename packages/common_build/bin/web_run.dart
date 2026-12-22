@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:tekartik_common_build/headless_chrome.dart'
+    show closeChromeOnSignal;
 import 'package:tekartik_common_build/web_run.dart';
 
 /// Runs the `main` of a Dart file in a headless Chrome (sound on) and exits
@@ -46,6 +48,7 @@ Future<void> main(List<String> arguments) async {
     exitCode = results.flag('help') ? 0 : 64;
     return;
   }
+  closeChromeOnSignal();
   try {
     await webRun(
       results.rest.first,

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:dev_build/shell.dart';
 
+import 'tool_stop.dart';
+
 /// A private X display (Xvfb, Linux): a program started in its
 /// [environment] opens its windows there, never on the desktop.
 class VirtualDisplay {
@@ -74,7 +76,9 @@ class VirtualDisplay {
       var socket = File('/tmp/.X11-unix/X$number');
       for (var i = 0; i < 100 && !exited; i++) {
         if (socket.existsSync()) {
-          return VirtualDisplay._(shell, done, number, width, height);
+          var display = VirtualDisplay._(shell, done, number, width, height);
+          ToolStop.add(display.close);
+          return display;
         }
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
@@ -99,5 +103,6 @@ class VirtualDisplay {
   Future<void> close() async {
     _shell.kill();
     await _done;
+    ToolStop.remove(close);
   }
 }

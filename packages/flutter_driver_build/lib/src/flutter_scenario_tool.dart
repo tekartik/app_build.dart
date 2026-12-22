@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:path/path.dart';
-import 'package:tekartik_common_build/headless_chrome.dart' show ChromeDisplay;
+import 'package:tekartik_common_build/headless_chrome.dart'
+    show ChromeDisplay, closeChromeOnSignal;
 import 'package:tekartik_flutter_build/device_test.dart'
     show flutterCreatePlatformsIfMissing;
 import 'package:tekartik_flutter_build/flutter_run_machine.dart';
@@ -165,6 +166,7 @@ class FlutterScenarioTool<
   /// Runs the tool with [arguments] and exits: 0 when every scenario
   /// passed, 1 otherwise.
   Future<void> main(List<String> arguments) async {
+    closeChromeOnSignal();
     exit(await run(arguments));
   }
 

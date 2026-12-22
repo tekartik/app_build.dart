@@ -1,5 +1,9 @@
 ## 1.2.0
 
+- A tool stopped or killed leaves no Chrome behind: `closeChromeOnSignal()`
+  in its `main` closes the Chromes it opened (Ctrl+C, the stop button of an
+  IDE; on in `web_run` and `FlutterScenarioTool.main`), and the first Chrome
+  a tool opens deletes the profiles left by the killed ones.
 - `writeSvgWebIcons`: the png icons of a web app (install, maskable, iOS
   home screen, favicon) drawn from its svg logo in headless Chrome; skill
   `tekartik-common-build-web-icons`.

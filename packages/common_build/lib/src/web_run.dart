@@ -8,6 +8,7 @@ import 'package:tekartik_app_io_launcher/launcher.dart'
 
 import 'headless_chrome.dart';
 import 'static_site_server.dart';
+import 'tool_stop.dart';
 
 /// The compiler of a script run by [webRun].
 enum WebRunCompiler {
@@ -120,6 +121,15 @@ Future<void> webRun(
   var work = await runs.createTemp(
     '${p.basenameWithoutExtension(file.path)}_${compiler.name}_',
   );
+  Future<void> deleteWork() async {
+    try {
+      await work.delete(recursive: true);
+    } on FileSystemException {
+      // A file still held (Windows): never hides how the run ended.
+    }
+  }
+
+  ToolStop.add(deleteWork);
   try {
     await _compileAndRun(
       file,
@@ -137,11 +147,8 @@ Future<void> webRun(
       onStep: onStep,
     );
   } finally {
-    try {
-      await work.delete(recursive: true);
-    } on FileSystemException {
-      // A file still held (Windows): never hides how the run ended.
-    }
+    ToolStop.remove(deleteWork);
+    await deleteWork();
   }
 }
 
