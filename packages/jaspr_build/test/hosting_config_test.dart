@@ -114,6 +114,31 @@ void main() {
       });
     });
 
+    test('rewrites, of the flavor only', () {
+      const rewrite = {
+        'source': '/api/x',
+        'function': {'functionId': 'xdev', 'region': 'europe-west1'},
+      };
+      const flavor = JasprSiteFlavor(
+        target: 'dev',
+        projectId: 'my-project',
+        hostingId: 'my-site-dev',
+        url: 'https://my-site-dev.web.app',
+        noIndex: true,
+        rewrites: [rewrite],
+      );
+      const other = JasprSiteFlavor(
+        target: 'prod',
+        projectId: 'my-project',
+        hostingId: 'my-site',
+        url: 'https://my-site.web.app',
+        noIndex: false,
+      );
+      var entries = jasprSiteFirebaseJson([flavor, other])['hosting'] as List;
+      expect((entries.first as Map)['rewrites'], [rewrite]);
+      expect(entries.last, isNot(contains('rewrites')));
+    });
+
     test('i18n, site headers and redirects', () {
       var redirect = {
         'source': '/confidentialite/',

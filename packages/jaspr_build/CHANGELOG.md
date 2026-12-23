@@ -1,3 +1,8 @@
+## 0.1.9
+
+- `JasprSiteFlavor(rewrites:)`: the `rewrites` of the flavor in
+  `firebase.json` (a function at an url of the site, one per flavor). Opt-in.
+
 ## 0.1.8
 
 - `JasprSite(packageAssets:)` and `jasprBuildRemoveLeftovers(packageAssets:)`:

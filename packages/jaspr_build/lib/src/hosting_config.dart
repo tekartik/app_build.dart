@@ -26,7 +26,8 @@ const _noIndexValue = 'noindex, nofollow';
 ///   CDN keeps them 5 minutes (`s-maxage=300`);
 /// - with [i18n], the `i18n` root of the Hosting language rewrites, its
 ///   folder kept out of search engines when reached directly;
-/// - then the site's own [hosting] headers and redirects.
+/// - then the site's own [hosting] headers and redirects;
+/// - the [JasprSiteFlavor.rewrites] of the flavor.
 Map<String, Object?> jasprSiteFirebaseJson(
   List<JasprSiteFlavor> flavors, {
   bool i18n = false,
@@ -93,6 +94,7 @@ Map<String, Object?> jasprSiteFirebaseJson(
             },
         ],
         if (hosting.redirects.isNotEmpty) 'redirects': hosting.redirects,
+        if (flavor.rewrites.isNotEmpty) 'rewrites': flavor.rewrites,
       },
   ],
 };

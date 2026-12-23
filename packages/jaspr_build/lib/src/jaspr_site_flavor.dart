@@ -25,6 +25,12 @@ class JasprSiteFlavor {
   /// (`{'MYAPP_WEB_APP_URL': 'https://myapp.web.app'}`).
   final Map<String, String> defines;
 
+  /// Rewrite rules of this flavor, as written in `firebase.json`: a function
+  /// at an url of the site (`{'source': '/api/x', 'function':
+  /// {'functionId': 'xdev', 'region': 'europe-west1'}}`). The function must
+  /// be deployed before the site.
+  final List<Map<String, Object?>> rewrites;
+
   /// A flavor.
   const JasprSiteFlavor({
     required this.target,
@@ -33,6 +39,7 @@ class JasprSiteFlavor {
     required this.url,
     required this.noIndex,
     this.defines = const {},
+    this.rewrites = const [],
   });
 
   /// The options of the Firebase deploy and serve commands.
