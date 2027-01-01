@@ -74,7 +74,7 @@ jobs:
         run: dart run tekartik_flutter_build:desktop_publish build/desktop_release
       # The files, as artifacts of the run (for a signed in user, deleted
       # after RETENTION_DAYS).
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: demo-desktop-windows
           path: |
@@ -104,7 +104,7 @@ jobs:
         working-directory: example/demo_flutter_app
         run: dart run tekartik_flutter_build:desktop_publish build/desktop_release
       # The files, as artifacts of the run (see the windows job).
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: demo-desktop-linux
           path: |
@@ -130,7 +130,7 @@ jobs:
         working-directory: example/demo_flutter_app
         run: dart run tekartik_flutter_build:desktop_publish build/desktop_release
       # The files, as artifacts of the run (see the windows job).
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: demo-desktop-macos
           path: |
